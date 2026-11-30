@@ -120,12 +120,13 @@ export function getMaterialClass(item: Item, { materialState, disabled }: Target
       // Only a known type, as data may have a type of its own, e.g. a number
       const type = item.role === "solid" && materialTypes.includes(mat.type as MaterialType) ? mat.type : undefined;
       const opacity = getOpacity(material);
+      // An invisible solid, e.g. a pick box, has no nearest layer to show, and its depth would hide the see-through solids and selection behind it
       return {
         lit: item.role === "solid" && material.lit !== false,
         ...(type ? { type, metalness: mat.metalness, roughness: mat.roughness } : { metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1 }),
         side: item.role === "text" || material.backfaceCulling ? "front" : "double",
         transparent: opacity < 1,
-        ...(opacity < 1 ? { nearestOnly: true } : {}),
+        ...(opacity < 1 && opacity > 0 ? { nearestOnly: true } : {}),
         castShadow: item.role === "solid" && opacity === 1 && material.castShadow !== false,
       };
     }
