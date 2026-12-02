@@ -29,6 +29,7 @@ import { cylinder } from "./svg-geometries/svg-cylinder.js";
 import { image } from "./svg-geometries/svg-image.js";
 import { lathe } from "./svg-geometries/svg-lathe.js";
 import { line } from "./svg-geometries/svg-line.js";
+import { patterned } from "./svg-geometries/svg-pattern.js";
 import { plane } from "./svg-geometries/svg-plane.js";
 import { polygon } from "./svg-geometries/svg-polygon.js";
 import { shape } from "./svg-geometries/svg-shape.js";
@@ -161,11 +162,15 @@ function svgMesh(
 ): ReadonlyArray<zOrderElement> {
   switch (mesh.geometry.type) {
     case "Box":
-      return box(mesh.geometry, point, material, opts, parentPos, parentRot);
+      return mesh.geometry.pattern
+        ? patterned(mesh.geometry, mesh.geometry.pattern, point, material, opts, parentPos, parentRot)
+        : box(mesh.geometry, point, material, opts, parentPos, parentRot);
     case "Plane":
       return plane(mesh.geometry, point, material, opts, parentPos, parentRot);
     case "Cylinder":
-      return cylinder(mesh.geometry, point, material, opts, parentPos, parentRot);
+      return mesh.geometry.pattern
+        ? patterned(mesh.geometry, mesh.geometry.pattern, point, material, opts, parentPos, parentRot)
+        : cylinder(mesh.geometry, point, material, opts, parentPos, parentRot);
     case "Cone":
       return cone(mesh.geometry, point, material, opts, parentPos, parentRot);
     case "Lathe":

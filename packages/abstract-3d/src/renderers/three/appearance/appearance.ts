@@ -1,5 +1,5 @@
 import { Color, type Vector4 } from "three";
-import type { GroupType, Material, MaterialType } from "../../../abstract-3d.js";
+import type { GroupType, Material, MaterialType, Pattern } from "../../../abstract-3d.js";
 import { materialTypes } from "../../../abstract-3d.js";
 import { shade } from "../../../utils.js";
 import type { Item, Target } from "../compile/compile.js";
@@ -58,6 +58,8 @@ export type MaterialClass = {
   readonly nearestOnly?: boolean;
   /** Drawn after the other transparent classes, e.g. a relation's outline after its slab */
   readonly last?: boolean;
+  /** A box's or cylinder's stripes on its flat faces */
+  readonly pattern?: Pattern;
 };
 
 /** Bit flags of how a target is highlighted, so only targets whose highlight changed need a repaint */
@@ -120,12 +122,15 @@ export function getMaterialClass(item: Item, { materialState, disabled }: Target
       // Only a known type, as data may have a type of its own, e.g. a number
       const type = item.role === "solid" && materialTypes.includes(mat.type as MaterialType) ? mat.type : undefined;
       const opacity = getOpacity(material);
-      // An invisible solid, e.g. a pick box, has no nearest layer to show, and its depth would hide the see-through solids and selection behind it
+      const { geometry } = item.mesh;
+      const pattern = item.role === "solid" && (geometry.type === "Box" || geometry.type === "Cylinder") ? geometry.pattern : undefined;
       return {
+        ...(pattern ? { pattern } : {}),
         lit: item.role === "solid" && material.lit !== false,
         ...(type ? { type, metalness: mat.metalness, roughness: mat.roughness } : { metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1 }),
         side: item.role === "text" || material.backfaceCulling ? "front" : "double",
         transparent: opacity < 1,
+        // An invisible solid, e.g. a pick box, has no nearest layer to show, and its depth would hide the see-through solids and selection behind it
         ...(opacity < 1 && opacity > 0 ? { nearestOnly: true } : {}),
         castShadow: item.role === "solid" && opacity === 1 && material.castShadow !== false,
       };

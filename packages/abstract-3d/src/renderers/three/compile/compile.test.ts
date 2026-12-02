@@ -1,7 +1,21 @@
 import { Matrix4, Vector3 } from "three";
 import { assert, describe, expect, it } from "vitest";
-import type { Group, Scene } from "../../../abstract-3d.js";
-import { alignedDimension, bounds3FromPosAndSize, box, group, line, sphere, text, vec3, vec3Zero } from "../../../abstract-3d.js";
+import type { Group, Mesh, Scene } from "../../../abstract-3d.js";
+import {
+  alignedDimension,
+  bounds3FromPosAndSize,
+  box,
+  cylinder,
+  group,
+  line,
+  sphere,
+  text,
+  vec3,
+  vec3Length,
+  vec3Sub,
+  vec3Zero,
+} from "../../../abstract-3d.js";
+import { CYLINDER_SEGMENTS } from "../../shared/three-geometry.js";
 import type { CompiledScene, Item } from "./compile.js";
 import { compileScene, getItemMatrix } from "./compile.js";
 
@@ -28,6 +42,12 @@ const groupId = (g: Group): string => {
   const { id = "" }: Record<string, string | undefined> = g.data ?? {};
   return id;
 };
+
+const hatch = { type: "Hatch", spacing: 60 } as const;
+/** The line items a mesh compiles to */
+const patternLines = (mesh: Mesh): ReadonlyArray<Mesh> =>
+  compileScene(scene([group([mesh])])).items.flatMap((i) => (i.role === "line" ? [i.mesh] : []));
+const lineLength = (m: Mesh): number => (m.geometry.type === "Line" ? vec3Length(vec3Sub(m.geometry.end, m.geometry.start)) : 0);
 
 describe("compileScene", () => {
   it("flattens nested groups into items with world matrices", () => {
@@ -72,6 +92,19 @@ describe("compileScene", () => {
   it("assigns roles by geometry type", () => {
     const g = group([box(vec3(1, 1, 1), red), text(vec3Zero, "A", 10, red), line(vec3Zero, vec3(1, 0, 0), 1, red)]);
     expect(compileScene(scene([g])).items.map((i) => i.role)).toEqual(["solid", "text", "line"]);
+  });
+
+  it("outlines a patterned box's twelve edges, and a partial cylinder's rims and cut sides, as lines in its material's color", () => {
+    const boxed = patternLines(box(vec3(2, 4, 6), red, vec3(10, 0, 0), vec3Zero, [], undefined, undefined, hatch));
+    expect([boxed.length, boxed.every((m) => m.material === red)]).toEqual([12, true]);
+    // Each edge along one axis, as long as the box is along it, at its corners
+    expect(boxed.map(lineLength).sort((a, b) => a - b)).toEqual([2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 6]);
+    expect(boxed.every((m) => m.geometry.type === "Line" && [m.geometry.start.x, m.geometry.end.x].every((x) => x === 9 || x === 11))).toBe(true);
+    // Its two rims' segments, the axis, and at each cut its two edges to the axis and the one along its side
+    const quarter = patternLines(cylinder(vec3Zero, 1, 2, red, vec3Zero, false, [], 0, Math.PI / 2, undefined, hatch));
+    expect(quarter).toHaveLength(2 * CYLINDER_SEGMENTS + 1 + 2 * 3);
+    expect(patternLines(cylinder(vec3Zero, 1, 2, red, vec3Zero, false, [], 0, Math.PI * 2, undefined, hatch))).toHaveLength(2 * CYLINDER_SEGMENTS);
+    expect(patternLines(box(vec3(2, 4, 6), red))).toHaveLength(0);
   });
 
   it("makes items of animated groups relative to an animation that rotates the group", () => {

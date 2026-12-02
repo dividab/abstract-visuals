@@ -1,7 +1,7 @@
 import { Color, Vector4 } from "three";
 import { assert, describe, expect, it } from "vitest";
 import type { Material, Mesh } from "../../../abstract-3d.js";
-import { box, image, line, text, vec3, vec3Zero } from "../../../abstract-3d.js";
+import { box, cylinder, image, line, text, vec3, vec3Zero } from "../../../abstract-3d.js";
 import { shade } from "../../../utils.js";
 import type { Item, Style, Target } from "../compile/compile.js";
 import type { MaterialClass, PaintState } from "./appearance.js";
@@ -95,6 +95,16 @@ describe("getMaterialClass", () => {
     const disabled = classify(solid({ normal: red, type: "painted" }), group, { relationsActive: true });
     expect(disabled).toMatchObject({ lit: false, side: "double", transparent: true });
     expect(classify(solid({ normal: red, type: "galvanized", metalness: 0.9 }), group, { relationsActive: true })).toEqual(disabled);
+  });
+
+  it("gives a box's or cylinder's pattern a class of its own, see-through like its material, but not while disabled, which fades it", () => {
+    const hatch = { type: "Hatch", spacing: 60 } as const;
+    const orange = { normal: "rgb(255, 150, 0)", opacity: 0.2 };
+    const patterned = item(box(vec3(1, 1, 1), orange, vec3Zero, vec3Zero, [], undefined, undefined, hatch));
+    expect(classify(patterned, group)).toMatchObject({ pattern: hatch, lit: true, transparent: true, nearestOnly: true });
+    expect(classify(item(cylinder(vec3Zero, 1, 1, orange, vec3Zero, false, [], 0, Math.PI / 2, undefined, hatch)), group).pattern).toEqual(hatch);
+    expect(classify(solid(orange), group).pattern).toBeUndefined();
+    expect(classify(patterned, group, { relationsActive: true }).pattern).toBeUndefined();
   });
 
   it("uses the material state's metalness and roughness", () => {

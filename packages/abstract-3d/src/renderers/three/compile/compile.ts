@@ -5,11 +5,15 @@ import {
   dimensionConvertToTypeMesh,
   dimensionPlacements,
   groupTextBackgrounds,
+  isZero,
   sceneTextHeight,
   vec2,
   vec3,
+  vec3TransRot,
   vec3Zero,
 } from "../../../abstract-3d.js";
+import { cylinderRimPoint } from "../../shared/pattern-faces.js";
+import { CYLINDER_SEGMENTS } from "../../shared/three-geometry.js";
 
 /**
  * Scene → flat items with world matrices, with no GPU objects, so everything here is testable in Node; groups transform as the r3f renderer's
@@ -133,7 +137,65 @@ function addMeshes(out: Output, meshes: ReadonlyArray<Mesh>, matrix: Matrix4, ba
     if (slab) {
       out.items.push({ ...base, style: "outline", mesh: createRoundedSlab(mesh, out.outline), role: "solid", matrix });
     }
+    createPatternOutline(mesh).forEach((line) => out.items.push({ ...base, mesh: line, role: "line", matrix }));
   });
+}
+
+/** Of a patterned solid's outline, in pixels */
+const patternOutlineThickness = 1.5;
+
+/**
+ * A patterned box's or cylinder's edges as lines in its material's color, e.g. a maintenance area's outline: a box's twelve, a cylinder's rims at its
+ * geometry's corners, and a partial one's cut sides' edges
+ */
+function createPatternOutline(mesh: Mesh): ReadonlyArray<Mesh> {
+  const g = mesh.geometry;
+  if ((g.type !== "Box" && g.type !== "Cylinder") || !g.pattern) {
+    return [];
+  }
+  const edges: Array<readonly [Vec3, Vec3]> = [];
+  if (g.type === "Box") {
+    const { x, y, z } = g.size;
+    const half = (sx: number, sy: number, sz: number): Vec3 => vec3((sx * x) / 2, (sy * y) / 2, (sz * z) / 2);
+    for (const [a, b] of [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ] as const) {
+      edges.push([half(-1, a, b), half(1, a, b)], [half(a, -1, b), half(a, 1, b)], [half(a, b, -1), half(a, b, 1)]);
+    }
+  } else {
+    const { radius, radiusEnd = radius, length, angleStart = 0, angleLength = Math.PI * 2 } = g;
+    const half = length / 2;
+    // The rims' corners where the geometry's are
+    const angle = (k: number): number => angleStart + (angleLength * k) / CYLINDER_SEGMENTS;
+    for (const [r, y] of [
+      [radius, -half],
+      [radiusEnd, half],
+    ] as const) {
+      if (r > 0) {
+        for (let k = 0; k < CYLINDER_SEGMENTS; k++) {
+          edges.push([cylinderRimPoint(r, y, angle(k)), cylinderRimPoint(r, y, angle(k + 1))]);
+        }
+      }
+    }
+    if (!isZero(Math.PI * 2 - Math.abs(angleLength))) {
+      edges.push([vec3(0, -half, 0), vec3(0, half, 0)]);
+      for (const a of [angle(0), angle(CYLINDER_SEGMENTS)]) {
+        edges.push(
+          [vec3(0, -half, 0), cylinderRimPoint(radius, -half, a)],
+          [vec3(0, half, 0), cylinderRimPoint(radiusEnd, half, a)],
+          [cylinderRimPoint(radius, -half, a), cylinderRimPoint(radiusEnd, half, a)]
+        );
+      }
+    }
+  }
+  const rot = g.rot ?? vec3Zero;
+  return edges.map(([start, end]) => ({
+    material: mesh.material,
+    geometry: { type: "Line", start: vec3TransRot(start, g.pos, rot), end: vec3TransRot(end, g.pos, rot), thickness: patternOutlineThickness },
+  }));
 }
 
 /** A box as a rounded rectangle across its thinnest side, extruded through it, grown by `grow` on every side, e.g. for its outline */

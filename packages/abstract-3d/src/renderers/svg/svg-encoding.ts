@@ -7,8 +7,20 @@ import { isOpaque, svgTrsMatrix } from "./svg-geometries/shared.js";
 export const svg = (min: Vec2, size: Vec2, children: string, className: string): string => {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="${className ? `${classNames.root} ${className}` : classNames.root}" viewBox="${min.x.toFixed(0)} ${min.y.toFixed(0)} ${size.x.toFixed(
     0
-  )} ${size.y.toFixed(0)}" width="${size.x.toFixed(0)}px" height="${size.y.toFixed(0)}px">${shareStyles(children)}</svg>`;
+  )} ${size.y.toFixed(0)}" width="${size.x.toFixed(0)}px" height="${size.y.toFixed(0)}px">${shareStyles(uniquePatterns(children))}</svg>`;
 };
+
+/** Each pattern once, as faces with the same stripes give the same one, by the id its content gives it */
+function uniquePatterns(children: string): string {
+  const ids = new Set<string>();
+  return children.replace(/<pattern id="([^"]+)"[^>]*>.*?<\/pattern>/g, (pattern, id: string) => {
+    if (ids.has(id)) {
+      return "";
+    }
+    ids.add(id);
+    return pattern;
+  });
+}
 
 const tagPattern = /<[a-z]+\b[^>]*>/g;
 const styleAttributePattern = / (?:fill|fill-opacity|stroke|stroke-width|stroke-opacity|stroke-linecap|stroke-linejoin)="[^"]*"/g;
@@ -35,14 +47,7 @@ function shareStyles(children: string): string {
     }
     let name = names.get(key);
     if (!name) {
-      // FNV-1a
-      // oxlint-disable no-bitwise
-      let hash = 0x811c9dc5;
-      for (let k = 0; k < key.length; k++) {
-        hash = Math.imul(hash ^ key.charCodeAt(k), 0x01000193);
-      }
-      name = `a3d-${(hash >>> 0).toString(36)}`;
-      // oxlint-enable no-bitwise
+      name = `a3d-${svgHash(key)}`;
       names.set(key, name);
       rules += `.${name}{${key.replace(/ ([a-z-]+)="([^"]*)"/g, ";$1:$2").slice(1)}}`;
     }
@@ -53,6 +58,17 @@ function shareStyles(children: string): string {
   }
   shared += children.slice(from);
   return rules ? `<style>${rules}</style>${shared}` : shared;
+}
+
+/** FNV-1a of the text, for names that are the same for the same content in every svg, so svgs on one page can share them */
+export function svgHash(text: string): string {
+  // oxlint-disable no-bitwise
+  let hash = 0x811c9dc5;
+  for (let k = 0; k < text.length; k++) {
+    hash = Math.imul(hash ^ text.charCodeAt(k), 0x01000193);
+  }
+  return (hash >>> 0).toString(36);
+  // oxlint-enable no-bitwise
 }
 export const svgLine = (p1: Vec2, p2: Vec2, stroke: string, strokeWidth: number): string =>
   `<line class="${classNames.stroke}" x1="${p1.x.toFixed(0)}" y1="${p1.y.toFixed(0)}" x2="${p2.x.toFixed(0)}" y2="${p2.y.toFixed(

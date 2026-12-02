@@ -252,6 +252,8 @@ export type Cylinder = {
   readonly open?: boolean;
   readonly angleStart?: number;
   readonly angleLength?: number;
+  /** On its ends, a partial cylinder's cut sides, and its curved side as it's unrolled, the stripes meeting round it */
+  readonly pattern?: Pattern;
 };
 
 /**
@@ -381,6 +383,23 @@ export type Box = {
   readonly radius?: number;
   /** The edges `radius` rounds, all by default; e.g. only the outer ones of the boxes a corner piece is made of */
   readonly roundedEdges?: ReadonlyArray<BoxEdge>;
+  readonly pattern?: Pattern;
+};
+
+/**
+ * Stripes over a geometry's faces, e.g. to mark the room kept free for maintenance, in its material's color. The DXF renderer draws them as a HATCH
+ * on each flat face and each facet of a cylinder's curved side, which CAD programs show and Autodesk's viewer shows only in its 2D views
+ */
+export type Pattern = {
+  readonly type: "Hatch";
+  /** The distance between the stripes */
+  readonly spacing: number;
+  /**
+   * The stripes' angle in radians, π/4 by default, from right towards up as the front, right or top view sees each face, whichever it faces in the
+   * scene, a tilted face's up along its slope; the same on opposite faces, so their stripes line up in those views, and on every solid whichever way
+   * it's turned; a cylinder's curved side's as it's unrolled in its own axes
+   */
+  readonly angle?: number;
 };
 
 /** A box's edges, by the two sides they're between, front is +z; along x, y, then z */
@@ -1165,7 +1184,8 @@ export const box = (
   rot = vec3Zero,
   holes: ReadonlyArray<Hole> = [],
   radius?: number,
-  roundedEdges?: ReadonlyArray<BoxEdge>
+  roundedEdges?: ReadonlyArray<BoxEdge>,
+  pattern?: Pattern
 ): BoxMesh => ({
   geometry: {
     type: "Box",
@@ -1175,6 +1195,7 @@ export const box = (
     holes,
     ...(radius === undefined ? {} : { radius }),
     ...(roundedEdges === undefined ? {} : { roundedEdges }),
+    ...(pattern === undefined ? {} : { pattern }),
   },
   material,
 });
@@ -1225,7 +1246,8 @@ export const cylinder = (
   holes: ReadonlyArray<Hole> = [],
   angleStart?: number,
   angleLength?: number,
-  radiusEnd?: number
+  radiusEnd?: number,
+  pattern?: Pattern
 ): CylinderMesh => ({
   geometry: {
     type: "Cylinder",
@@ -1238,6 +1260,7 @@ export const cylinder = (
     open,
     angleStart: angleStart ?? 0,
     angleLength: angleLength ?? Math.PI * 2,
+    ...(pattern === undefined ? {} : { pattern }),
   },
   material,
 });

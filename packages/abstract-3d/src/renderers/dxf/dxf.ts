@@ -11,7 +11,6 @@ import {
   bounds3FromPosAndSize,
   bounds3Merge,
   bounds3ToSize,
-  boundsScene,
   dimensionPlacements,
   group,
   groupTextBackgrounds,
@@ -20,6 +19,7 @@ import {
   sizeBoundsForCameraPos,
   vec3,
   vec3Add,
+  vec3Rot,
   vec3RotCombine,
   vec3Sub,
   vec3TransRot,
@@ -27,10 +27,12 @@ import {
   latheCylinders,
 } from "../../abstract-3d.js";
 import type { Optional } from "../../utils.js";
+import { patternFaces } from "../shared/pattern-faces.js";
 import { dxfBuild } from "./dxf-encoding/dxf-build.js";
 import { dxfColor, dxfEncLayerDefs, type DxfColor } from "./dxf-encoding/dxf-color.js";
 import { DEFAULT_CIRCLE_SIDE_COUNT, type DxfOrigin, type Handle, dxfHandleInit } from "./dxf-encoding/dxf-common.js";
 import type { DxfDimensionDefinition } from "./dxf-encoding/dxf-dimension.js";
+import { dxfEncHatch } from "./dxf-encoding/dxf-hatch.js";
 import { dxfBox } from "./dxf-geometries/dxf-box.js";
 import { dxfCone } from "./dxf-geometries/dxf-cone.js";
 import { dxfCylinder } from "./dxf-geometries/dxf-cylinder.js";
@@ -123,11 +125,11 @@ export function renderScenes(scenes: ReadonlyArray<DxfScene>, baseOptions?: Opti
 
 export const render = (scene: Scene, options?: Optional<DxfOptions>): string => {
   const opts = optionsDef(options);
-  const bounds = boundsScene(scene);
   const handleRef = dxfHandleInit();
   const { groups, dimensions, size, center, textHeight } = renderInternal(scene, opts, vec3Zero, handleRef);
   const layers = dxfEncLayerDefs(handleRef, options?.layers);
-  return dxfBuild(groups, dimensions, layers, textHeight, bounds, size, center);
+  // Its extents where its bounds are drawn
+  return dxfBuild(groups, dimensions, layers, textHeight, bounds3FromPosAndSize(center, size), size, center);
 };
 
 const renderInternal = (
@@ -143,11 +145,12 @@ const renderInternal = (
   readonly textHeight: number;
 } => {
   const viewRotation = rotationForCameraPos(options.view);
-  const unitCenter = bounds3Center(scene.bounds);
   const [size] = sizeBoundsForCameraPos(scene.bounds, viewRotation);
-  const bounds = bounds3FromPosAndSize(unitCenter, size);
-  const dxfOriginOffset = originOffsetFromBounds(bounds, options.origin);
-  const pos = options.origin === "SameAsScene" ? vec3Zero : vec3NegateY(vec3Add(unitCenter, vec3Add(offset, dxfOriginOffset)));
+  // The scene's bounds as the view turns them: their center moved to the origin, or their bottom left front corner, then by the offset, given in
+  // layout coordinates going down
+  const turnedCenter = vec3Rot(bounds3Center(scene.bounds), vec3Zero, viewRotation);
+  const corner = options.origin === "BottomLeftFront" ? vec3(size.x / 2, size.y / 2, -size.z / 2) : vec3Zero;
+  const pos = options.origin === "SameAsScene" ? vec3Zero : vec3Sub(vec3Add(vec3NegateY(offset), corner), turnedCenter);
   const textHeight = sceneTextHeight(scene.groups);
   return {
     groups: scene.groups.reduce(
@@ -156,7 +159,7 @@ const renderInternal = (
     ),
     dimensions: dxfDimensions(scene.dimensions, pos, viewRotation, options, textHeight, handleRef),
     size,
-    center: pos,
+    center: vec3Add(pos, turnedCenter),
     textHeight,
   };
 };
@@ -287,6 +290,14 @@ function dxfGroup(
       }
       default:
         exhaustiveCheck(mesh.geometry);
+    }
+    // A pattern as a HATCH on each of the geometry's flat faces, in its color
+    const patterned = mesh.geometry.type === "Box" || mesh.geometry.type === "Cylinder" ? mesh.geometry : undefined;
+    const pattern = patterned?.pattern;
+    if (patterned !== undefined && pattern !== undefined) {
+      dxf += patternFaces(patterned, pos, rot, options.cylinderSideCount)
+        .map((f) => dxfEncHatch(f, pattern, entityStyle, handleRef))
+        .join("");
     }
   }
 

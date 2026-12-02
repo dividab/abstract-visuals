@@ -6,6 +6,7 @@ import {
   bounds3Zero,
   box,
   circleCurve,
+  cylinder,
   group,
   line,
   polygon,
@@ -24,9 +25,11 @@ import {
   vec3Normalize,
   vec3Scale,
   vec3Sub,
+  vec3TransRot,
   vec3Zero,
   views,
 } from "../../abstract-3d.js";
+import { DEFAULT_CIRCLE_SIDE_COUNT, dxfOCSXYAxis } from "./dxf-encoding/dxf-common.js";
 import { render } from "./dxf.js";
 
 const black = { normal: "rgb(0, 0, 0)" };
@@ -91,6 +94,47 @@ describe("dxf dimensions", () => {
     // 32 for a scene this small, where the dimension style was always scaled by 44
     expect(sceneTextHeight(scene.groups)).toBe(32);
     expect(/\$DIMSCALE\s*\n\s*40\s*\n\s*(\S+)/.exec(dxf)?.at(1)).toBe("32");
+  });
+});
+
+/** The 3DFACEs' extents and the header's, each min and max rounded */
+const extents = (dxf: string): { readonly faces: ReadonlyArray<Vec3>; readonly header: ReadonlyArray<Vec3> } => {
+  const corners = entities(dxf)
+    .filter((e) => e.at(0)?.[1] === "3DFACE")
+    .flatMap((e) => ["0", "1", "2", "3"].map((k) => vec3(value(e, `1${k}`), value(e, `2${k}`), value(e, `3${k}`))));
+  const header = (name: string): Vec3 => {
+    const [x = "", y = "", z = ""] =
+      new RegExp(`\\${name}\\s*\\n\\s*10\\s*\\n\\s*(\\S+)\\s*\\n\\s*20\\s*\\n\\s*(\\S+)\\s*\\n\\s*30\\s*\\n\\s*(\\S+)`).exec(dxf)?.slice(1) ?? [];
+    return roundVec(vec3(Number(x), Number(y), Number(z)));
+  };
+  return {
+    faces: [
+      roundVec(vec3(Math.min(...corners.map((c) => c.x)), Math.min(...corners.map((c) => c.y)), Math.min(...corners.map((c) => c.z)))),
+      roundVec(vec3(Math.max(...corners.map((c) => c.x)), Math.max(...corners.map((c) => c.y)), Math.max(...corners.map((c) => c.z)))),
+    ],
+    header: [header("$EXTMIN"), header("$EXTMAX")],
+  };
+};
+
+describe("dxf origin", () => {
+  // A scene off the origin, its bounds round its box
+  const scene: Scene = {
+    bounds: bounds3FromPosAndSize(vec3(1000, 2000, 300), vec3(400, 200, 100)),
+    groups: [{ pos: vec3(1000, 2000, 300), meshes: [box(vec3(400, 200, 100), black)] }],
+  };
+
+  it.each(["front", "top", "right"] as const)("centers the scene's bounds seen from the %s, its extents where it's drawn", (view) => {
+    const { faces: drawn, header } = extents(render(scene, { view, origin: "Center" }));
+    // The box turned by the view, its sides along the axes
+    const size = roundVec(vec3Sub(drawn.at(1) ?? vec3Zero, drawn.at(0) ?? vec3Zero));
+    expect(drawn).toEqual([roundVec(vec3Scale(size, -0.5)), roundVec(vec3Scale(size, 0.5))]);
+    expect(header).toEqual(drawn);
+  });
+
+  it.each(["front", "top", "right"] as const)("puts the bottom left front corner of the scene's bounds seen from the %s at the origin", (view) => {
+    const { faces: drawn, header } = extents(render(scene, { view, origin: "BottomLeftFront" }));
+    expect([drawn.at(0)?.x, drawn.at(0)?.y, drawn.at(1)?.z]).toEqual([0, 0, 0]);
+    expect(header).toEqual(drawn);
   });
 });
 
@@ -188,12 +232,43 @@ describe("dxf geometries", () => {
     expect(closed(l)).toBe(true);
   });
 
+  it("colors an entity by its material's rgb or hex color, e.g. a paint's color code", () => {
+    const colors = ["rgb(244, 244, 236)", "#f4f4ec"].map((normal) => {
+      const scene: Scene = {
+        bounds: bounds3FromPosAndSize(vec3Zero, vec3(100, 100, 100)),
+        groups: [{ pos: vec3Zero, meshes: [box(vec3(100, 100, 100), { normal })] }],
+      };
+      return value(entities(render(scene, { origin: "Center" })).find((e) => e[0]?.[1] === "3DFACE") ?? [], "420");
+    });
+    expect(colors).toEqual([0xf4f4ec, 0xf4f4ec]);
+  });
+
   it("closes spheres and tubes", () => {
     const bend = splineCurve(Array.from({ length: 7 }, (_, i) => vec3(85.8 * Math.cos((i * Math.PI) / 12), 85.8 * Math.sin((i * Math.PI) / 12), 0)));
     const s = splineCurve([vec3(0, 0, 0), vec3(50, 20, 0), vec3(100, 0, 30)]);
     for (const mesh of [sphere(30, black), tube(bend, 11.5, black), tube(circleCurve(50, 0, Math.PI * 2), 5, black), tube(s, 5, black)]) {
       expect(closed(mesh)).toBe(true);
     }
+  });
+
+  it("draws a cylinder's ends as slices showing only their part of the rim, not the seams to the center", () => {
+    const ends = meshEntities(cylinder(vec3Zero, 100, 200, black)).filter((e) => e.at(0)?.[1] === "3DFACE" && value(e, "70") === 13);
+    expect(ends.length).toBeGreaterThan(0);
+    // From the center to the rim and along it, the only edge shown
+    expect(ends.every((e) => ["0", "1", "2"].map((k) => Math.round(Math.hypot(value(e, `1${k}`), value(e, `3${k}`)))).join() === "0,100,100")).toBe(
+      true
+    );
+    const openFaces = meshEntities(cylinder(vec3Zero, 100, 200, black, vec3Zero, true)).filter((e) => e.at(0)?.[1] === "3DFACE");
+    expect(openFaces.length).toBeGreaterThan(0);
+    expect(openFaces.some((e) => value(e, "70") === 13)).toBe(false);
+  });
+
+  it("leaves out a patterned cylinder's end slices, its ends only their hatches within its sides' edges", () => {
+    const patterned = cylinder(vec3Zero, 100, 200, black, vec3Zero, false, [], 0, Math.PI / 2, undefined, { type: "Hatch", spacing: 20 });
+    const all = meshEntities(patterned);
+    expect(all.some((e) => e.at(0)?.[1] === "3DFACE" && value(e, "70") === 13)).toBe(false);
+    // The curved side's and the two cut sides' faces, which outline the ends
+    expect(all.filter((e) => e.at(0)?.[1] === "3DFACE")).toHaveLength(DEFAULT_CIRCLE_SIDE_COUNT + 2);
   });
 
   it("draws a polygon's points as triangles unless they're a quad", () => {
@@ -205,6 +280,144 @@ describe("dxf geometries", () => {
     expect(meshEntities(line(vec3(0, 0, 0), vec3(100, 0, 0), 1, black)).filter((e) => e.at(0)?.[1] === "LINE")).toHaveLength(1);
     const mtext = meshEntities(text(vec3(10, 20, 0), "Hello", 20, black)).find((e) => e.at(0)?.[1] === "MTEXT");
     expect([mtext?.find(([c]) => c === "1")?.[1], value(mtext ?? [], "10"), value(mtext ?? [], "20")]).toEqual(["Hello", 10, 20]);
+  });
+});
+
+/** Each HATCH's plane, its boundary's points in the scene's coordinates with their bulges, and its stripes' direction, offset and base point there */
+const hatches = (
+  mesh: Mesh
+): ReadonlyArray<{
+  readonly normal: Vec3;
+  readonly points: ReadonlyArray<{ readonly pos: Vec3; readonly bulge: number }>;
+  readonly arcMids: ReadonlyArray<Vec3>;
+  readonly stripe: Vec3;
+  readonly offset: Vec3;
+  readonly base: Vec3;
+}> =>
+  meshEntities(mesh)
+    .filter((e) => e.at(0)?.[1] === "HATCH")
+    .map((e) => {
+      const normal = vec3(value(e, "210"), value(e, "220"), value(e, "230"));
+      const { xAxis, yAxis } = dxfOCSXYAxis(normal);
+      const world = (x: number, y: number): Vec3 => vec3Add(vec3Scale(normal, value(e, "30")), vec3Add(vec3Scale(xAxis, x), vec3Scale(yAxis, y)));
+      const start = e.findIndex(([c]) => c === "93") + 1;
+      const ocs = Array.from({ length: value(e, "93") }, (_, i) => e.slice(start + i * 3, start + i * 3 + 3).map(([, v]) => Number(v)));
+      // Where each arc is furthest from its chord, to the right of the way it goes for a positive bulge
+      const arcMids = ocs.flatMap(([x = 0, y = 0, bulge = 0], i) => {
+        const [nx = 0, ny = 0] = ocs.at((i + 1) % ocs.length) ?? [];
+        return bulge === 0 ? [] : [world((x + nx) / 2 + ((ny - y) * bulge) / 2, (y + ny) / 2 - ((nx - x) * bulge) / 2)];
+      });
+      const angle = (value(e, "53") * Math.PI) / 180;
+      return {
+        normal,
+        points: ocs.map(([x = 0, y = 0, bulge = 0]) => ({ pos: world(x, y), bulge })),
+        arcMids,
+        stripe: vec3Add(vec3Scale(xAxis, Math.cos(angle)), vec3Scale(yAxis, Math.sin(angle))),
+        offset: vec3Add(vec3Scale(xAxis, value(e, "45")), vec3Scale(yAxis, value(e, "46"))),
+        base: world(value(e, "43"), value(e, "44")),
+      };
+    });
+
+/** How many stripes from the hatch's base point `p` is, a whole number on one */
+const stripePhase = (h: ReturnType<typeof hatches>[number], p: Vec3): number => vec3Dot(vec3Sub(p, h.base), h.offset) / vec3Dot(h.offset, h.offset);
+
+describe("dxf patterns", () => {
+  const hatch = { type: "Hatch", spacing: 20 } as const;
+
+  it("hatches each face of a patterned box in its plane, and nothing without a pattern", () => {
+    const [size, pos, rot] = [vec3(200, 100, 50), vec3(10, 20, 30), vec3(0.3, 0.5, 0.2)];
+    const corners = [-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((y) => [-1, 1].map((z) => vec3TransRot(vec3((x * size.x) / 2, (y * size.y) / 2, (z * size.z) / 2), pos, rot)))
+    );
+    const all = hatches(box(size, black, pos, rot, [], undefined, undefined, hatch));
+    expect(all.map((h) => h.points.length)).toEqual([4, 4, 4, 4, 4, 4]);
+    expect(all.every((h) => h.points.every((p) => p.bulge === 0 && corners.some((c) => vec3Length(vec3Sub(c, p.pos)) < 1e-2)))).toBe(true);
+    expect(hatches(box(size, black, pos, rot))).toHaveLength(0);
+  });
+
+  it("hatches a quarter cylinder's pie slice ends, their arcs through its rim, its cut sides and its curved side's facets", () => {
+    const all = hatches(cylinder(vec3Zero, 100, 200, black, vec3Zero, false, [], 0, Math.PI / 2, undefined, hatch));
+    const quarter = Math.tan(Math.PI / 8);
+    expect(all.map((h) => h.points.map((p) => Math.round(p.bulge * 1000) / 1000))).toEqual([
+      [0, Math.round(quarter * 1000) / 1000, 0],
+      [0, -Math.round(quarter * 1000) / 1000, 0],
+      [0, 0, 0, 0],
+      [0, 0, 0, 0],
+      ...Array.from({ length: DEFAULT_CIRCLE_SIDE_COUNT }, () => [0, 0, 0, 0]),
+    ]);
+    const rim = 100 * Math.SQRT1_2;
+    expect(all.flatMap((h) => h.arcMids).map(roundVec)).toEqual([
+      vec3(Math.round(rim), 100, Math.round(rim)),
+      vec3(Math.round(rim), -100, Math.round(rim)),
+    ]);
+  });
+
+  it("hatches a whole cylinder's round ends with two half circles, and an open one's not at all", () => {
+    const all = hatches(cylinder(vec3Zero, 100, 200, black, vec3Zero, false, [], 0, Math.PI * 2, undefined, hatch));
+    expect(all.slice(0, 2).map((h) => h.points.map((p) => p.bulge))).toEqual([
+      [1, 1],
+      [-1, -1],
+    ]);
+    expect(all.flatMap((h) => h.arcMids).every((m) => Math.abs(Math.hypot(m.x, m.z) - 100) < 1e-2)).toBe(true);
+    const open = hatches(cylinder(vec3Zero, 100, 200, black, vec3Zero, true, [], 0, Math.PI * 2, undefined, hatch));
+    expect([open.length, open.some((h) => h.arcMids.length > 0)]).toEqual([DEFAULT_CIRCLE_SIDE_COUNT, false]);
+  });
+
+  it("turns a hatch facing exactly along z a millionth, as eDrawings' 3D view leaves those out, its boundary where the face is", () => {
+    const size = vec3(200, 100, 50);
+    const corners = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => vec3((x * size.x) / 2, (y * size.y) / 2, (z * size.z) / 2))));
+    const ends = hatches(box(size, black, vec3Zero, vec3Zero, [], undefined, undefined, hatch)).filter((h) => Math.abs(h.normal.z) > 0.99);
+    expect(ends.map((h) => [h.normal.x, h.normal.y, Math.sign(h.normal.z)])).toEqual([
+      [0, 0.000001, 1],
+      [0, 0.000001, -1],
+    ]);
+    expect(ends.every((h) => h.points.every((p) => corners.some((c) => vec3Length(vec3Sub(c, p.pos)) < 1e-2)))).toBe(true);
+  });
+
+  it("turns the stripes alike on every solid whichever way it's turned, a cylinder's end as a box's top", () => {
+    const size = vec3(200, 100, 50);
+    const plain = hatches(box(size, black, vec3Zero, vec3Zero, [], undefined, undefined, hatch));
+    const turned = hatches(box(size, black, vec3Zero, vec3(0, Math.PI / 2, 0), [], undefined, undefined, hatch));
+    const quarter = hatches(cylinder(vec3Zero, 100, 200, black, vec3(0, Math.PI / 3, 0), false, [], 0, Math.PI / 2, undefined, hatch));
+    // The stripe of the face of each solid facing the same way in the scene, parallel to the plain box's
+    const parallel = (others: typeof plain): ReadonlyArray<boolean> =>
+      others.flatMap((h) => {
+        const same = plain.find((p) => vec3Length(vec3Sub(p.normal, h.normal)) < 1e-3);
+        return same ? [vec3Length(vec3Cross(same.stripe, h.stripe)) < 1e-3] : [];
+      });
+    expect(parallel(turned)).toEqual([true, true, true, true, true, true]);
+    expect(parallel(quarter)).toEqual([true, true]);
+  });
+
+  it("hatches a cylinder's curved side's facets as it's unrolled, their stripes meeting at their edges", () => {
+    const facets = hatches(cylinder(vec3Zero, 100, 200, black, vec3Zero, false, [], 0, Math.PI * 2, undefined, hatch)).filter(
+      (h) => Math.abs(h.normal.y) < 0.5
+    );
+    expect(facets).toHaveLength(DEFAULT_CIRCLE_SIDE_COUNT);
+    // The edge a facet shares with the next, its second and third corners, at the same stripe phase in both
+    const mismatch = facets.slice(0, -1).flatMap((h, i) =>
+      [h.points.at(1)?.pos ?? vec3Zero, h.points.at(2)?.pos ?? vec3Zero].map((p) => {
+        const d = stripePhase(h, p) - stripePhase(facets.at(i + 1) ?? h, p);
+        return Math.abs(d - Math.round(d));
+      })
+    );
+    expect(Math.max(...mismatch)).toBeLessThan(1e-3);
+    // The stripes slant, as they're turned on the unrolled side, not only along the rim or up
+    expect(Math.abs(vec3Dot(facets.at(0)?.stripe ?? vec3Zero, vec3(0, 1, 0)))).toBeCloseTo(Math.SQRT1_2, 2);
+  });
+
+  it("turns the stripes by the pattern's angle from right towards up as the front, right or top view sees each face, opposite faces alike", () => {
+    for (const angle of [Math.PI / 4, 0, 1]) {
+      for (const h of hatches(box(vec3(200, 100, 50), black, vec3Zero, vec3Zero, [], undefined, undefined, { ...hatch, angle }))) {
+        const { right, up } = dimensionViewBasis(Math.abs(h.normal.z) > 0.999 ? "front" : Math.abs(h.normal.x) > 0.999 ? "right" : "top");
+        const expected = vec3Add(vec3Scale(right, Math.cos(angle)), vec3Scale(up, Math.sin(angle)));
+        expect({ normal: roundVec(h.normal), parallel: Math.abs(vec3Length(vec3Cross(h.stripe, expected))) < 1e-3 }).toEqual({
+          normal: roundVec(h.normal),
+          parallel: true,
+        });
+        expect([vec3Length(h.offset), Math.abs(vec3Dot(h.offset, h.stripe))].map((n) => Math.round(n * 100) / 100)).toEqual([20, 0]);
+      }
+    }
   });
 });
 

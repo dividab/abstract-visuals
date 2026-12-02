@@ -16,7 +16,7 @@ import {
   type Texture,
   TextureLoader,
 } from "three";
-import type { Image, ImageMesh, MaterialType, Vec2 } from "../../../abstract-3d.js";
+import type { Image, ImageMesh, MaterialType, Pattern, Vec2 } from "../../../abstract-3d.js";
 import type { MaterialClass, SymbolState } from "../appearance/appearance.js";
 import { stateMaterials } from "../appearance/appearance.js";
 
@@ -39,7 +39,80 @@ export function createClassMaterial(c: MaterialClass, reflections: boolean): Mat
   const material = c.type
     ? new MeshPhysicalMaterial({ ...common, ...finish, metalness: reflections ? metalness : Math.min(metalness, plainMetalness), roughness })
     : new MeshStandardMaterial({ ...common, metalness: reflections ? metalness : Math.min(metalness, plainMetalness), roughness });
-  return Object.assign(material, { onBeforeCompile: c.type === "galvanized" ? galvanize : roundEdges });
+  const shade = c.type === "galvanized" ? galvanize : roundEdges;
+  const { pattern } = c;
+  // A pattern's spacing and angle as uniforms, so patterned materials share a program, one per shading, which the same closure doesn't tell apart
+  return Object.assign(material, {
+    onBeforeCompile: pattern
+      ? (shader: PatternShader): void => {
+          shade(shader);
+          hatch(shader, pattern);
+        }
+      : shade,
+    customProgramCacheKey: () => (pattern ? `pattern ${c.type === "galvanized" ? "galvanized" : "plain"}` : ""),
+  });
+}
+
+type PatternShader = { vertexShader: string; fragmentShader: string; uniforms: Record<string, { value: unknown }> };
+
+/**
+ * A pattern's stripes on a solid's faces, opaque over its see-through color, as the dxf renderer's: from right towards up as the front, right or top
+ * view sees each face in the scene, a tilted one's up along its slope, from the scene's origin, alike on opposite faces and on every solid whichever
+ * way it's turned, so those side by side line up; on a cylinder's curved side as it's unrolled in its own axes; about a pixel wide, evened out where
+ * they'd be under 5 pixels apart. After `roundEdges`, whose point and axes of the solid it uses
+ */
+function hatch(shader: PatternShader, pattern: Pattern): void {
+  Object.assign(shader.uniforms, { patternSpacing: { value: pattern.spacing }, patternAngle: { value: pattern.angle ?? Math.PI / 4 } });
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+varying vec3 vPatternWorld;`
+    )
+    .replace(
+      "#include <project_vertex>",
+      `#include <project_vertex>
+#ifdef USE_BATCHING
+  vPatternWorld = ( modelMatrix * batchingMatrix * vec4( transformed, 1.0 ) ).xyz;
+#else
+  vPatternWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+#endif`
+    );
+  shader.fragmentShader = shader.fragmentShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+uniform float patternSpacing;
+uniform float patternAngle;
+varying vec3 vPatternWorld;`
+    )
+    .replace(
+      "#include <normal_fragment_maps>",
+      `#include <normal_fragment_maps>
+// The surface's own normal in the scene, before a rounded edge bends it, and its right and up as the view it faces sees it
+vec3 patternNormal = inverseTransformDirection( normalize( vNormal ), viewMatrix );
+bool patternLevel = abs( patternNormal.y ) > 0.999;
+vec3 patternFacing = patternNormal.x + patternNormal.z < 0.0 ? -patternNormal : patternNormal;
+vec3 patternRight = patternLevel ? vec3( 1.0, 0.0, 0.0 ) : normalize( vec3( patternFacing.z, 0.0, -patternFacing.x ) );
+vec3 patternUp = patternLevel ? vec3( 0.0, 0.0, -1.0 ) : cross( patternFacing, patternRight );
+// The face's point in the scene, right and up; a cylinder's curved side, whose normal turns across it, unrolled from its center: along its rim,
+// counterclockwise about its axis, which is right as seen from outside, and up
+float patternCurved = step( 1e-5, length( fwidth( patternNormal ) ) );
+vec2 patternFlat = vec2( dot( vPatternWorld, patternRight ), dot( vPatternWorld, patternUp ) );
+float patternRim = length( vBoxPoint.xz );
+vec2 patternPoint = mix( patternFlat, vec2( patternRim * atan( vBoxPoint.x, vBoxPoint.z ), vBoxPoint.y ), patternCurved );
+// The same unrolled from the rim's other side, whose seam, where the angle wraps, is where this one's isn't, so the stripes keep their width at it
+vec2 patternTurned = mix( patternFlat, vec2( patternRim * atan( -vBoxPoint.x, -vBoxPoint.z ), vBoxPoint.y ), patternCurved );
+// The stripes counted across them
+vec2 patternAcrossDirection = vec2( -sin( patternAngle ), cos( patternAngle ) );
+float patternAcross = dot( patternPoint, patternAcrossDirection ) / patternSpacing;
+float patternPixel = min( fwidth( patternAcross ), fwidth( dot( patternTurned, patternAcrossDirection ) / patternSpacing ) );
+float patternLine = 1.0 - smoothstep( 0.5, 1.5, abs( fract( patternAcross + 0.5 ) - 0.5 ) / patternPixel );
+// Where the stripes come under 5 pixels apart, far away or seen at a slant, their pixel-wide lines' share of the pixel instead, as a fine hatch
+// looks from afar, so they neither shimmer nor vanish
+float patternStripe = mix( patternLine, min( patternPixel, 0.5 ), smoothstep( 0.2, 0.4, patternPixel ) );
+diffuseColor.a = mix( diffuseColor.a, 1.0, patternStripe );`
+    );
 }
 
 /** Only the depth of a nearest-only class's solids, pushed back a little so their nearest surface, and images on it, still pass the depth test */
