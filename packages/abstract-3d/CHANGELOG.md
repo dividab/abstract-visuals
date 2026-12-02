@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
-- Changed: the three.js viewer boxes a group whose `activeComponents` state is `Accept` as a selected group is, but in green, keeping its own colors, instead of filling its solids green; a dragged group's middle snaps to its box's while over it, as it does to an active relation's slab
+- Changed: the three.js viewer boxes a group whose `activeComponents` state is `Accept` as a selected group is, but in green, keeping its own colors, instead of filling its solids green; the whole box picks the group, so a dragged group's middle snaps to the box's while anywhere over it, as it does to an active relation's slab, and drops on it there
 
 - Fixed: the three.js viewer's solids of opacity 0, e.g. pick boxes, write no depth, so the see-through solids and the selection's box behind them are drawn. Their depth hid them where they were behind one
 - Added: a group's `selection`, how the three.js viewer boxes the top-level group while it's selected: `box` one box round it, as before, or `solids` a box round each of its solids, e.g. along a cable's parts

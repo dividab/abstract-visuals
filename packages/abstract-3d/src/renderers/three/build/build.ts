@@ -88,6 +88,8 @@ export type BuiltScene = {
   /** Each group target's boxes, once it's been selected or accepted */
   readonly boxes: Array<ReadonlyArray<SelectionBox> | undefined>;
   readonly partOfObject: ReadonlyMap<Object3D, number>;
+  /** The target of each accepted group's box, picked as the group, so a drag snaps and drops anywhere on it */
+  readonly targetOfVolume: Map<Object3D, number>;
   readonly state: { disposed: boolean };
 };
 
@@ -173,13 +175,18 @@ export function buildScene(compiled: CompiledScene, options: BuildOptions): Buil
     hotspots,
     boxes: [],
     partOfObject: new Map(parts.map((part, p) => [part.object, p])),
+    targetOfVolume: new Map(),
     state,
   };
   // Its state is the build's, so boxed once
+  const acceptedBoxes = compiled.targets.flatMap((target, t) =>
+    target.kind === "group" && targetStates[t]!.accepted ? getGroupBoxes(built, t, target).map((box) => ({ box, t })) : []
+  );
   setSelection(
     accepted,
-    compiled.targets.flatMap((target, t) => (target.kind === "group" && targetStates[t]!.accepted ? getGroupBoxes(built, t, target) : []))
+    acceptedBoxes.map(({ box }) => box)
   );
+  acceptedBoxes.forEach(({ t }, i) => built.targetOfVolume.set(accepted.volumes.children[i]!, t));
   paintScene(built, { ...options.structure, dimensionsClickable: false });
   parts.forEach((part) => flushPart(part, true));
   return built;
@@ -298,9 +305,9 @@ export function cullScene(built: BuiltScene, cameraPosition: Vector3): void {
   built.parts.forEach((part) => cullLines(part, cameraPosition));
 }
 
-/** The shown objects that can be picked, but lines and the hotspots' symbols, which are picked first */
+/** The shown objects that can be picked, the accepted groups' boxes too, but lines and the hotspots' symbols, which are picked first */
 export function getPickables(built: BuiltScene): Array<Object3D> {
-  const pickables: Array<Object3D> = [];
+  const pickables: Array<Object3D> = [...built.targetOfVolume.keys()];
   built.parts.forEach((part) => {
     if (part.kind !== "line" && part.object.visible && part.object.parent?.visible !== false) {
       pickables.push(part.object);
@@ -309,9 +316,13 @@ export function getPickables(built: BuiltScene): Array<Object3D> {
   return pickables;
 }
 
-/** The index of the compiled item hit, also of a hotspot's symbol */
+/** The index of the compiled item hit, also of a hotspot's symbol, and an accepted group's first for its box */
 export function getPickedItem(built: BuiltScene, hit: Intersection): number | undefined {
   const p = built.partOfObject.get(hit.object);
+  const volume = built.targetOfVolume.get(hit.object);
+  if (volume !== undefined) {
+    return built.itemsOfTarget[volume]![0];
+  }
   if (p === undefined) {
     return getHotspotItem(built.hotspots, hit.object);
   }

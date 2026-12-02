@@ -157,6 +157,12 @@ describe("buildScene", () => {
     expect(getGroupBox(built, 0).isEmpty()).toBe(false);
   });
 
+  it("picks an accepted group anywhere on its box, also between its solids", () => {
+    const spread = group([box(vec3(4, 10, 10), red, vec3(-8, 0, 0)), box(vec3(4, 10, 10), red, vec3(8, 0, 0))], vec3Zero, vec3Zero, [], { id: "a" });
+    expect(pickId(build(scene([spread])), 0)).toBeUndefined();
+    expect(pickId(build(scene([spread]), { relationsActive: true, activeComponents: { a: "Accept" } }), 0)).toBe("a");
+  });
+
   it("keeps dimensions in their own group, and doesn't pick hidden ones", () => {
     // Its text, the empty scene's 32 high, is centered a gap and half its height over the line, 6 over the origin, so its glyphs cover it
     const dimension = alignedDimension(vec3(-500, -100, 0), vec3(500, -100, 0), vec3(0, -18, 0), "1000", ["front"], undefined, "dim");
