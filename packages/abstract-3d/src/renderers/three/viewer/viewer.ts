@@ -656,7 +656,7 @@ function onPointerUp<Content>(v: Viewer<Content>, event: PointerEvent): void {
     // Picked while dragged, so not the dragged group under the pointer
     endDrag(v, drag, drag.started && event.type === "pointerup" ? pick(v, event) : undefined, event);
   } else if (pressed !== event.pointerId && event.type === "pointerup" && event.button === 0) {
-    v.canvas.style.cursor = v.pointer.hovered ? "pointer" : "";
+    v.canvas.style.cursor = getCursor(v, v.pointer.hovered);
     v.options.onDropExternal?.(getDropTarget(v, pick(v, event)), event);
   }
 }
@@ -672,7 +672,7 @@ function onKeyDown<Content>(v: Viewer<Content>, event: KeyboardEvent): void {
 function endDrag<Content>(v: Viewer<Content>, drag: Drag, hit: Hit | undefined, event: MouseEvent | KeyboardEvent): void {
   v.pointer.drag = undefined;
   v.controls.orbit.enabled = !v.turn && (v.controls.current.options.enabled ?? true);
-  v.canvas.style.cursor = v.pointer.hovered ? "pointer" : "";
+  v.canvas.style.cursor = getCursor(v, v.pointer.hovered);
   if (drag.started) {
     // Not a click too, should the pointer have come back to where it was pressed
     v.pointer.down = undefined;
@@ -759,7 +759,7 @@ function setHovered<Content>(v: Viewer<Content>, hit: Hit | undefined, event: Po
   v.pointer.hovered = hit;
   // Grabbing while a group is dragged, or while a press outside the viewer is held over it, e.g. an item dragged from a menu
   const dragged = v.pointer.drag?.started ?? (event.buttons === 1 && v.pointer.pressed === undefined);
-  v.canvas.style.cursor = dragged ? "grabbing" : hit ? "pointer" : "";
+  v.canvas.style.cursor = dragged ? "grabbing" : getCursor(v, hit);
   if (hit?.target === previous?.target) {
     return;
   }
@@ -816,6 +816,12 @@ function pick<Content>(v: Viewer<Content>, event: MouseEvent): Hit | undefined {
     }
   }
   return undefined;
+}
+
+/** Grab over a draggable group, else pointer over anything clickable */
+function getCursor<Content>(v: Viewer<Content>, hit: Hit | undefined): string {
+  const args = hit && v.compiled!.targets[hit.target]?.kind === "group" ? getGroupArgs(v, hit) : undefined;
+  return args && v.options.canDragGroup?.(...args) ? "grab" : hit ? "pointer" : "";
 }
 
 /** The id, top-level group's data and the hit mesh's group's data of a group or dimension hit */

@@ -97,7 +97,7 @@ export type ViewerOptions<Content> = {
   readonly onPointerMissed?: (event: MouseEvent) => void;
   /**
    * Whether the top-level group pressed is dragged by moving the pointer, instead of the camera turned, e.g. one of a component's boxes drawn as a
-   * piece of its own; a click on it still clicks
+   * piece of its own; a click on it still clicks. The cursor over it is grab instead of pointer
    */
   readonly canDragGroup?: (id: string, rootData: Data, data: Data) => boolean;
   /** A draggable group's drag started: the pointer moved past a click while pressed on it, e.g. to make the relations it can be dropped on active */
