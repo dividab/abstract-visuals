@@ -13,8 +13,8 @@ import {
 } from "three";
 import type { Bounds3 } from "../../../abstract-3d.js";
 import type { PaintState, StructureState, TargetState } from "../appearance/appearance.js";
-import { getHighlight, getItemColor, getMaterialClass, getTargetStates, SELECTED } from "../appearance/appearance.js";
-import type { CompiledScene } from "../compile/compile.js";
+import { getHighlight, getItemColor, getMaterialClass, getTargetStates, hotspotColor, SELECTED, selectColor } from "../appearance/appearance.js";
+import type { CompiledScene, Target } from "../compile/compile.js";
 import { getItemMatrix, transform } from "../compile/compile.js";
 import { createSolidGeometry, getSolidShape, keepGeometries } from "../geometry/geometry.js";
 import type { HotspotBox, Hotspots } from "../hotspots/hotspots.js";
@@ -79,11 +79,13 @@ export type BuiltScene = {
   readonly animatedItems: ReadonlyArray<number>;
   /** Each target's painted highlight, -1 before the first paint */
   readonly highlights: Int8Array;
-  /** The edges of the selected groups' boxes */
+  /** The edges of the selected groups' boxes, but the accepted ones' */
   readonly selection: Selection;
+  /** The edges of the accepted groups' boxes, in green */
+  readonly accepted: Selection;
   /** The active relations' insertion symbols */
   readonly hotspots: Hotspots;
-  /** Each group target's boxes, once it's been selected */
+  /** Each group target's boxes, once it's been selected or accepted */
   readonly boxes: Array<ReadonlyArray<SelectionBox> | undefined>;
   readonly partOfObject: ReadonlyMap<Object3D, number>;
   readonly state: { disposed: boolean };
@@ -123,8 +125,8 @@ export function buildScene(compiled: CompiledScene, options: BuildOptions): Buil
     }
   });
 
-  const [root, dimensions, selection] = [new Group(), new Group(), createSelection()];
-  root.add(dimensions, selection.object);
+  const [root, dimensions, selection, accepted] = [new Group(), new Group(), createSelection(selectColor), createSelection(hotspotColor)];
+  root.add(dimensions, selection.object, accepted.object);
   const usedShapes = new Set<string>();
   const itemsOfPart = [...groups.values()];
   const partOfItem = new Int32Array(compiled.items.length).fill(-1);
@@ -167,11 +169,17 @@ export function buildScene(compiled: CompiledScene, options: BuildOptions): Buil
     animatedItems,
     highlights: new Int8Array(compiled.targets.length).fill(-1),
     selection,
+    accepted,
     hotspots,
     boxes: [],
     partOfObject: new Map(parts.map((part, p) => [part.object, p])),
     state,
   };
+  // Its state is the build's, so boxed once
+  setSelection(
+    accepted,
+    compiled.targets.flatMap((target, t) => (target.kind === "group" && targetStates[t]!.accepted ? getGroupBoxes(built, t, target) : []))
+  );
   paintScene(built, { ...options.structure, dimensionsClickable: false });
   parts.forEach((part) => flushPart(part, true));
   return built;
@@ -202,21 +210,36 @@ export function paintScene(built: BuiltScene, state: PaintState): void {
     paintHotspots(built.hotspots, highlights);
   }
   if (selectionChanged) {
-    const boxes: Array<SelectionBox> = [];
-    compiled.targets.forEach((target, t) => {
-      if (target.kind === "group" && highlights[t]! >= SELECTED) {
-        // one box round the group, or with its selection `solids` one round each of its solids
-        const targetBoxes =
-          built.boxes[t] ??
-          (target.selection === "solids"
-            ? built.itemsOfTarget[t]!.flatMap((i) => getSlotBox(built.parts[built.partOfItem[i]!]!, built.slotOfItem[i]!) ?? [])
-            : [getTargetBox(built, t, target)]);
-        built.boxes[t] = targetBoxes;
-        boxes.push(...targetBoxes.filter((box) => !box.bounds.isEmpty()));
-      }
-    });
-    setSelection(built.selection, boxes);
+    // An accepted group's green box instead, as both would draw on the same edges
+    setSelection(
+      built.selection,
+      compiled.targets.flatMap((target, t) =>
+        target.kind === "group" && highlights[t]! >= SELECTED && !built.targetStates[t]!.accepted ? getGroupBoxes(built, t, target) : []
+      )
+    );
   }
+}
+
+/** The world box round the group's boxes, e.g. to snap a dragged group's middle to an accepted one's */
+export function getGroupBox(built: BuiltScene, t: number): Box3 {
+  const target = built.compiled.targets[t];
+  const box = new Box3();
+  if (target?.kind === "group") {
+    getGroupBoxes(built, t, target).forEach(({ bounds, matrix }) => box.union(scratchBox.copy(bounds).applyMatrix4(matrix)));
+  }
+  return box;
+}
+
+/** The group's boxes, but empty ones, made once: one round it, or with its selection `solids` one round each of its solids */
+function getGroupBoxes(built: BuiltScene, t: number, target: Extract<Target, { readonly kind: "group" }>): ReadonlyArray<SelectionBox> {
+  const boxes =
+    built.boxes[t] ??
+    (target.selection === "solids"
+      ? built.itemsOfTarget[t]!.flatMap((i) => getSlotBox(built.parts[built.partOfItem[i]!]!, built.slotOfItem[i]!) ?? [])
+      : [getTargetBox(built, t, target)]
+    ).filter((box) => !box.bounds.isEmpty());
+  built.boxes[t] = boxes;
+  return boxes;
 }
 
 /** The top-level group's own bounds in the scene's axes, else its solids', not its symbols, texts or lines, in its own axes */
@@ -300,6 +323,7 @@ export function disposeScene(built: BuiltScene): void {
   built.state.disposed = true;
   built.parts.forEach(disposePart);
   disposeSelection(built.selection);
+  disposeSelection(built.accepted);
   disposeHotspots(built.hotspots);
   built.root.removeFromParent();
 }
@@ -396,3 +420,4 @@ const hotspotSymbolSize = 3.4;
 const world = new Matrix4();
 const identity = new Matrix4();
 const color = new Vector4();
+const scratchBox = new Box3();

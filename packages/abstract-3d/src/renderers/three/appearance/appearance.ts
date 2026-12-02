@@ -20,10 +20,16 @@ export type StructureState = {
 };
 
 /**
- * A target's material state, filling its solids, or for an error or warning on a group with symbol images, shown on those instead, framed and badged;
- * and whether it's disabled: faded and not clickable, while relations are active or when its type isn't one of the visible types
+ * A target's error or warning, filling its solids, or on a group with symbol images shown on those instead, framed and badged; whether it's accepted,
+ * boxed as a selected group is but in green; and whether it's disabled: faded and not clickable, while relations are active or when its type isn't
+ * one of the visible types
  */
-export type TargetState = { readonly materialState?: MaterialState; readonly symbolState?: SymbolState; readonly disabled: boolean };
+export type TargetState = {
+  readonly materialState?: SymbolState;
+  readonly symbolState?: SymbolState;
+  readonly accepted?: boolean;
+  readonly disabled: boolean;
+};
 
 export type SymbolState = Exclude<MaterialState, "Accept">;
 
@@ -65,17 +71,16 @@ export const HOVERED = 1;
 export const SELECTED = 2;
 
 const disabledOpacity = 0.125;
-/** Of an active relation's slab and insertion symbol, the products theme's primary green */
+/** Of an active relation's slab and insertion symbol, and an accepted group's box, the products theme's primary green */
 export const hotspotColor = "#188a72";
 /** Of the inverted hull around a relation's slab */
 const outlineColor = "rgb(0, 0, 0)";
 /** Of an active relation's slab, solid while hovered */
 const relationOpacity = 0.7;
 export const selectColor = "rgb(14,82,184)";
-/** How far a selected or accepting group's symbols are tinted toward `selectColor` or the Accept color */
+/** How far a selected or accepted group's symbols are tinted toward `selectColor` or `hotspotColor` */
 const symbolTint = 0.8;
-export const stateMaterials: Record<MaterialState, Material> = {
-  Accept: { normal: hotspotColor, metalness: 0.5, roughness: 0.5 },
+export const stateMaterials: Record<SymbolState, Material> = {
   Error: { normal: "#ab0e0e", metalness: 0.5, roughness: 0.5 },
   Warning: { normal: "rgb(247, 215, 101)", metalness: 0.5, roughness: 0.5 },
 };
@@ -97,7 +102,11 @@ export function getTargetStates(targets: ReadonlyArray<Target>, items: ReadonlyA
       t !== structure.draggedTarget &&
       ((structure.relationsActive && state !== "Accept") ||
         (structure.visibleTypes !== undefined && !(target.type !== undefined && structure.visibleTypes.includes(target.type))));
-    return state !== undefined && state !== "Accept" && hasSymbol[t] ? { symbolState: state, disabled } : { materialState: state, disabled };
+    return state === "Accept"
+      ? { accepted: true, disabled }
+      : state !== undefined && hasSymbol[t]
+        ? { symbolState: state, disabled }
+        : { materialState: state, disabled };
   });
 }
 
@@ -150,7 +159,7 @@ export function getHighlight(target: Target, targetIndex: number, state: PaintSt
 }
 
 /** The item's linear color and opacity by its target's highlight, written to `out`; hovered colors are darkened, selected groups are boxed instead */
-export function getItemColor(item: Item, { materialState, disabled }: TargetState, highlight: number, out: Vector4): Vector4 {
+export function getItemColor(item: Item, { materialState, accepted, disabled }: TargetState, highlight: number, out: Vector4): Vector4 {
   const { material } = item.mesh;
   const hovered = highlight % SELECTED === HOVERED;
   const selected = highlight >= SELECTED;
@@ -163,8 +172,8 @@ export function getItemColor(item: Item, { materialState, disabled }: TargetStat
     case "dimension":
       return setColor(out, selected ? selectColor : material.normal, false, opacity);
     default: {
-      // An accepting group's symbols tinted toward the hotspots' green, also while selected, else a selected group's toward its box's blue
-      const tint = materialState === "Accept" ? stateMaterials.Accept.normal : selected ? selectColor : undefined;
+      // An accepted group's symbols tinted toward its box's green, also while selected, else a selected group's toward its box's blue
+      const tint = accepted ? hotspotColor : selected ? selectColor : undefined;
       if (item.role === "image" && tint) {
         const key = `${tint} ${material.normal}`;
         const tinted = tints.get(key) ?? new Color(material.normal).lerp(new Color(tint), symbolTint).getStyle();

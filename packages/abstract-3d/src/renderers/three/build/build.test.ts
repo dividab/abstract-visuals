@@ -9,7 +9,7 @@ import { placeHotspots } from "../hotspots/hotspots.js";
 import type { GlyphBitmap } from "../text/text.js";
 import { createGlyphAtlas, SDF_BUFFER } from "../text/text.js";
 import type { BuiltScene } from "./build.js";
-import { animateScene, buildScene, cullScene, disposeScene, getPickables, getPickedItem, paintScene } from "./build.js";
+import { animateScene, buildScene, cullScene, disposeScene, getGroupBox, getPickables, getPickedItem, paintScene } from "./build.js";
 
 const red = { normal: "rgb(255, 0, 0)" };
 const blue = { normal: "rgb(0, 0, 255)", opacity: 0.5 };
@@ -146,6 +146,15 @@ describe("buildScene", () => {
     const zs = Array.from({ length: start.count }, (_, i) => Math.round(new Vector3().fromBufferAttribute(start, i).z));
     // Its z from -15 to 15 in the scene's axes, though the group is turned a quarter around y
     expect([Math.min(...zs), Math.max(...zs)]).toEqual([-15, 15]);
+  });
+
+  it("boxes the accepted groups in green instead of the selection's blue, a dragged group's middle snapping to their box's", () => {
+    const built = build(scene([part("a", 0), part("b", 20)]), { relationsActive: true, activeComponents: { b: "Accept" } });
+    expect([built.accepted.object.visible, built.accepted.volumes.children.length]).toEqual([true, 1]);
+    paintScene(built, { ...idle, relationsActive: true, dimensionsClickable: true, selectedIds: { a: true, b: true } });
+    expect(built.selection.volumes.children.length).toBe(1);
+    expect(getGroupBox(built, 1).getCenter(new Vector3()).toArray()).toEqual([20, 0, 0]);
+    expect(getGroupBox(built, 0).isEmpty()).toBe(false);
   });
 
   it("keeps dimensions in their own group, and doesn't pick hidden ones", () => {

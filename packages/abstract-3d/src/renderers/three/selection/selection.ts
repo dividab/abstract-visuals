@@ -2,9 +2,10 @@ import { type Box3, BoxGeometry, Color, GreaterDepth, Group, Matrix4, Mesh, Mesh
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
-import { selectColor } from "../appearance/appearance.js";
-
-/** Selected groups are boxed on their bounds, in their top-level group's axes: the box tinted, with bold edges, faint where hidden */
+/**
+ * Selected groups are boxed on their bounds, in their top-level group's axes: the box tinted, with bold edges, faint where hidden; accepted groups
+ * the same in green
+ */
 
 /** Bounds in the axes of `matrix`, the world matrix of the group's top-level group, or of the scene for the group's own bounds */
 export type SelectionBox = { readonly bounds: Box3; readonly matrix: Matrix4 };
@@ -23,8 +24,8 @@ const volumeOpacity = 0.25;
 const edges = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7];
 const unitBox = new BoxGeometry();
 
-export function createSelection(): Selection {
-  const color = new Color(selectColor);
+export function createSelection(style: string): Selection {
+  const color = new Color(style);
   const geometry = new LineSegmentsGeometry();
   // Pulled towards the camera, so edges and tints on the group's own faces aren't half hidden by them
   const offset = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 };

@@ -28,6 +28,7 @@ import {
   buildScene,
   cullScene,
   disposeScene,
+  getGroupBox,
   getPickables,
   getPickedItem,
   getSolidsBox,
@@ -708,9 +709,17 @@ function hoverAtPointer<Content>(v: Viewer<Content>): void {
   const hit = pick(v, last);
   setHovered(v, hit, last);
   const target = hit && v.compiled!.targets[hit.target];
-  if (drag?.started && hit && target?.kind === "relation") {
-    // Its middle on the hotspot's slab's
-    drag.offset.subVectors(getSolidsBox(v.built!, [hit.target]).getCenter(point), drag.box.getCenter(center));
+  // Its middle on the hotspot's slab's, or on an accepted group's green box's
+  const snap =
+    drag?.started && hit
+      ? target?.kind === "relation"
+        ? getSolidsBox(v.built!, [hit.target])
+        : v.built!.targetStates[hit.target]!.accepted
+          ? getGroupBox(v.built!, hit.target)
+          : undefined
+      : undefined;
+  if (drag?.started && snap && !snap.isEmpty()) {
+    drag.offset.subVectors(snap.getCenter(point), drag.box.getCenter(center));
     invalidate(v);
   } else if (
     drag?.started &&

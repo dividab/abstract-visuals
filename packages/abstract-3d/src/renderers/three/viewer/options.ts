@@ -33,7 +33,10 @@ export type ViewerOptions<Content> = {
   /** Boxed on their solids' bounds, tinted, with bold edges, faint where hidden; their colors stay their own */
   readonly selectedIds?: Record<string, boolean>;
   readonly hoveredIds?: ReadonlyArray<string>;
-  /** Fills the groups' solids with the state's color, but an error or warning on a group with symbol images frames and badges its symbols instead */
+  /**
+   * Fills the groups' solids with an error's or warning's color, but frames and badges the symbols of a group with symbol images instead; Accept
+   * boxes the group as it's selected but in green, and a dragged group's middle snaps to the box's while over it
+   */
   readonly activeComponents?: Record<string, MaterialState>;
   /**
    * The ids of the relations whose shape is drawn to be clicked, e.g. where a component can be inserted. While defined, even when empty, only the

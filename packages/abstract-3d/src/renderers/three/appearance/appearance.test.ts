@@ -59,7 +59,7 @@ describe("getMaterialClass", () => {
     expect(classify(solid({ normal: red }, "relation"), relation, { relationsActive: true }).castShadow).toBe(false);
   });
 
-  it("gives solids of a type its finish, in one class whatever their color, their own metalness and roughness over it, unless a material state replaces it", () => {
+  it("gives solids of a type its finish, in one class whatever their color, their own metalness and roughness over it, unless an error replaces it", () => {
     const painted = classify(solid({ normal: red, type: "painted" }), group);
     expect(painted).toMatchObject({ lit: true, type: "painted", metalness: undefined, roughness: undefined });
     expect(classify(solid({ normal: "rgb(0,0,255)", type: "painted" }), group)).toEqual(painted);
@@ -68,7 +68,8 @@ describe("getMaterialClass", () => {
       metalness: 0.9,
       roughness: undefined,
     });
-    expect(classify(solid({ normal: red, type: "painted" }), group, { activeComponents: { fan: "Accept" } }).type).toBeUndefined();
+    expect(classify(solid({ normal: red, type: "painted" }), group, { activeComponents: { fan: "Error" } }).type).toBeUndefined();
+    expect(classify(solid({ normal: red, type: "painted" }), group, { activeComponents: { fan: "Accept" } }).type).toBe("painted");
   });
 
   it("ignores a type that isn't a material type, e.g. a number from a database", () => {
@@ -116,9 +117,10 @@ describe("getMaterialClass", () => {
     expect(getItemColor(fan, framed, 0, new Vector4()).toArray().map(round)).toEqual(rgba(red));
   });
 
-  it("fills groups that are accepted, symbols or not", () => {
-    expect(getTargetStates([group], [symbol], { ...idle, activeComponents: { fan: "Accept" } })).toEqual([
-      { materialState: "Accept", disabled: false },
+  it("marks groups that are accepted, symbols or not, to be boxed instead of filled", () => {
+    expect(getTargetStates([group], [symbol], { ...idle, activeComponents: { fan: "Accept" } })).toEqual([{ accepted: true, disabled: false }]);
+    expect(getTargetStates([group], [solid({ normal: red })], { ...idle, activeComponents: { fan: "Accept" } })).toEqual([
+      { accepted: true, disabled: false },
     ]);
   });
 
@@ -167,8 +169,9 @@ describe("getItemColor", () => {
     expect(paint(solid({ normal: red }), { ...group, id: "" }, { hoveredIds: new Set([""]) })).toEqual(rgba(red));
   });
 
-  it("colors groups by their material state and fades disabled ones", () => {
-    expect(paint(solid({ normal: red }), group, { activeComponents: { fan: "Accept" } })).toEqual(rgba("#188a72"));
+  it("colors groups by their error or warning, keeps accepted ones' colors, as they're boxed instead, and fades disabled ones", () => {
+    expect(paint(solid({ normal: red }), group, { activeComponents: { fan: "Error" } })).toEqual(rgba("#ab0e0e"));
+    expect(paint(solid({ normal: red }), group, { activeComponents: { fan: "Accept" } })).toEqual(rgba(red));
     const accepting = { relationsActive: true, activeComponents: { fan: "Accept" } } as const;
     expect(paint(symbol, group, accepting)).not.toEqual(rgba("rgb(255, 255, 255)"));
     expect(paint(symbol, group, { ...accepting, selectedIds: { fan: true } })).toEqual(paint(symbol, group, accepting));
