@@ -4,18 +4,40 @@ All notable changes to this project will be documented in this file. The format 
 
 ## [Unreleased]
 
-- Changed: the three.js viewer's cursor over a group `canDragGroup` lets drag is grab instead of pointer
+## [5.8.0] - 2026-12-03
 
-- Changed: the three.js viewer boxes a group whose `activeComponents` state is `Accept` as a selected group is, but in green, keeping its own colors, instead of filling its solids green; the whole box picks the group, so a dragged group's middle snaps to the box's while anywhere over it, as it does to an active relation's slab, and drops on it there
-
-- Fixed: the three.js viewer's solids of opacity 0, e.g. pick boxes, write no depth, so the see-through solids and the selection's box behind them are drawn. Their depth hid them where they were behind one
-- Added: a group's `selection`, how the three.js viewer boxes the top-level group while it's selected: `box` one box round it, as before, or `solids` a box round each of its solids, e.g. along a cable's parts
-- Added: the viewer's `visibleTypes`, the types of the top-level groups shown as they are, e.g. `["Cable"]` to see the cables inside a unit; the other groups are faded and can't be clicked or hovered, as while relations are active
-- Added: the group type `Cable`, an `IfcCableSegment` in IFC
 - Added: the material type `stripes`, orange by default, e.g. to mark the room kept free for maintenance: a box, cylinder, plane, shape or polygon of it is striped in its color, leaving out a plane's or shape's holes, `stripes.spacing` (60) apart at `stripes.angle` (45°) from right towards up as the front, right or top view sees each face in the scene, alike on opposite faces so their stripes line up in those views, and on every solid whichever way it's turned; other geometries are drawn plain, e.g. a sphere, which can't be unrolled. The dxf renderer draws the stripes as a HATCH on each flat face, a cylinder's ends, pie slices when it's partial, its cut sides and each facet of its curved side, as it's unrolled so the stripes meet round it, which CAD programs show and Autodesk's viewer only in its 2D views, a HATCH facing exactly along z turned a millionth, as eDrawings' 3D view leaves those out, and a striped cylinder's ends only their hatches within its sides' edges, without the faces filling them, whose seams to the center eDrawings shows; the three.js viewer draws them on the same faces and the curved side, opaque over the material's see-through color, evened out into a tint where they'd be under 5 pixels apart, without a finish, and outlines the geometry's edges in its color, a plane's or shape's holes too; the svg renderer draws a striped geometry by the dxf renderer's faces, each in the material's color under a pattern of its stripes laid in its plane as it's seen, outlined along the solid's own edges, not between a cylinder's curved side's facets or a polygon's triangles, so a partial cylinder as the part it is
 - Fixed: the dxf renderer places a scene whose bounds aren't round the origin by them as turned by the view, their bottom left front corner at the origin, or their center with `Center`, and writes the file's extents where they're drawn. It put the scene twice as far from the origin along x and z, and the extents where the scene was in its own coordinates, so a viewer zooming to them, e.g. Autodesk's 3D view, could show nothing, as for a unit from aircalc
 - Fixed: the dxf renderer colors an entity whose material's color is a hex code, e.g. `#f4f4ec` for a paint's RAL code, by it, as the other renderers do. It took only `rgb(r, g, b)` and drew any other color magenta
 - Changed: the dxf renderer draws a cylinder's ends as one face each in CAD programs, its slices' edges to the center hidden, which showed as spokes
+
+## [5.7.11] - 2026-12-02
+
+- Changed: the three.js viewer's cursor over a group `canDragGroup` lets drag is grab instead of pointer
+
+## [5.7.10] - 2026-12-02
+
+- Changed: the three.js viewer picks a group whose `activeComponents` state is `Accept` anywhere on its green box, so a dragged group's middle snaps to the box's and drops on it while anywhere over it, also between the group's solids
+
+## [5.7.9] - 2026-12-02
+
+- Changed: the three.js viewer boxes a group whose `activeComponents` state is `Accept` as a selected group is, but in green, keeping its own colors, instead of filling its solids green; a dragged group's middle snaps to its box's while over it, as it does to an active relation's slab
+
+## [5.7.8] - 2026-11-30
+
+- Fixed: the three.js viewer's solids of opacity 0, e.g. pick boxes, write no depth, so the see-through solids and the selection's box behind them are drawn. Their depth hid them where they were behind one
+
+## [5.7.7] - 2026-11-28
+
+- Added: a group's `selection`, how the three.js viewer boxes the top-level group while it's selected: `box` one box round it, as before, or `solids` a box round each of its solids, e.g. along a cable's parts
+
+## [5.7.6] - 2026-11-28
+
+- Added: the viewer's `visibleTypes`, the types of the top-level groups shown as they are, e.g. `["Cable"]` to see the cables inside a unit; the other groups are faded and can't be clicked or hovered, as while relations are active
+- Added: the group type `Cable`, an `IfcCableSegment` in IFC
+
+## [5.7.5] - 2026-11-26
+
 - Changed: the svg renderer draws texts and dimensions in gray scale too, with `gray_scale`, texts in the strokes' gray. A text kept its color and dimensions all their colors, e.g. an air stream's name in a black and white drawing
 
 ## [5.7.4] - 2026-11-26
