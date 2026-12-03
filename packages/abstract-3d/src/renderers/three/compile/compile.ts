@@ -5,11 +5,15 @@ import {
   dimensionConvertToTypeMesh,
   dimensionPlacements,
   groupTextBackgrounds,
+  isZero,
   sceneTextHeight,
   vec2,
   vec3,
+  vec3TransRot,
   vec3Zero,
 } from "../../../abstract-3d.js";
+import { cylinderRimPoint, edgeKey, loopLines, patternFaces, stripedGeometry } from "../../shared/pattern-faces.js";
+import { CYLINDER_SEGMENTS } from "../../shared/three-geometry.js";
 
 /**
  * Scene → flat items with world matrices, with no GPU objects, so everything here is testable in Node; groups transform as the r3f renderer's
@@ -133,7 +137,77 @@ function addMeshes(out: Output, meshes: ReadonlyArray<Mesh>, matrix: Matrix4, ba
     if (slab) {
       out.items.push({ ...base, style: "outline", mesh: createRoundedSlab(mesh, out.outline), role: "solid", matrix });
     }
+    createPatternOutline(mesh).forEach((line) => out.items.push({ ...base, mesh: line, role: "line", matrix }));
   });
+}
+
+/** Of a striped solid's outline, in pixels */
+const patternOutlineThickness = 1.5;
+
+/**
+ * The edges of a geometry of a stripes material as lines in its color, e.g. a maintenance area's outline: a box's twelve, a cylinder's rims at its
+ * geometry's corners, and a partial one's cut sides' edges, the other geometries' faces' own edges and their holes' once each
+ */
+function createPatternOutline(mesh: Mesh): ReadonlyArray<Mesh> {
+  const g = stripedGeometry(mesh);
+  if (!g) {
+    return [];
+  }
+  const line = (start: Vec3, end: Vec3): Mesh => ({
+    material: mesh.material,
+    geometry: { type: "Line", start, end, thickness: patternOutlineThickness },
+  });
+  if (g.type === "Plane" || g.type === "Shape" || g.type === "Polygon") {
+    const segments = patternFaces(g, vec3Zero, vec3Zero, CYLINDER_SEGMENTS).flatMap((face) =>
+      [face.points, ...(face.holes ?? [])].flatMap((loop, l) => {
+        const points = loopLines(loop, face.normal, CYLINDER_SEGMENTS);
+        return points.flatMap((p, i) => (l === 0 && face.edges?.[i] === false ? [] : [[p, points[(i + 1) % points.length] ?? p] as const]));
+      })
+    );
+    // An edge two faces share, e.g. a shape's side's and its wall's, once
+    const keys = segments.map(([a, b]) => edgeKey(a, b));
+    return segments.filter((_, i) => keys.indexOf(keys[i] ?? "") === i).map(([a, b]) => line(a, b));
+  }
+  const edges: Array<readonly [Vec3, Vec3]> = [];
+  if (g.type === "Box") {
+    const { x, y, z } = g.size;
+    const half = (sx: number, sy: number, sz: number): Vec3 => vec3((sx * x) / 2, (sy * y) / 2, (sz * z) / 2);
+    for (const [a, b] of [
+      [-1, -1],
+      [-1, 1],
+      [1, -1],
+      [1, 1],
+    ] as const) {
+      edges.push([half(-1, a, b), half(1, a, b)], [half(a, -1, b), half(a, 1, b)], [half(a, b, -1), half(a, b, 1)]);
+    }
+  } else {
+    const { radius, radiusEnd = radius, length, angleStart = 0, angleLength = Math.PI * 2 } = g;
+    const half = length / 2;
+    // The rims' corners where the geometry's are
+    const angle = (k: number): number => angleStart + (angleLength * k) / CYLINDER_SEGMENTS;
+    for (const [r, y] of [
+      [radius, -half],
+      [radiusEnd, half],
+    ] as const) {
+      if (r > 0) {
+        for (let k = 0; k < CYLINDER_SEGMENTS; k++) {
+          edges.push([cylinderRimPoint(r, y, angle(k)), cylinderRimPoint(r, y, angle(k + 1))]);
+        }
+      }
+    }
+    if (!isZero(Math.PI * 2 - Math.abs(angleLength))) {
+      edges.push([vec3(0, -half, 0), vec3(0, half, 0)]);
+      for (const a of [angle(0), angle(CYLINDER_SEGMENTS)]) {
+        edges.push(
+          [vec3(0, -half, 0), cylinderRimPoint(radius, -half, a)],
+          [vec3(0, half, 0), cylinderRimPoint(radiusEnd, half, a)],
+          [cylinderRimPoint(radius, -half, a), cylinderRimPoint(radiusEnd, half, a)]
+        );
+      }
+    }
+  }
+  const rot = g.rot ?? vec3Zero;
+  return edges.map(([start, end]) => line(vec3TransRot(start, g.pos, rot), vec3TransRot(end, g.pos, rot)));
 }
 
 /** A box as a rounded rectangle across its thinnest side, extruded through it, grown by `grow` on every side, e.g. for its outline */

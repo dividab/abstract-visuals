@@ -1,7 +1,26 @@
 import { Matrix4, Vector3 } from "three";
 import { assert, describe, expect, it } from "vitest";
-import type { Group, Scene } from "../../../abstract-3d.js";
-import { alignedDimension, bounds3FromPosAndSize, box, group, line, sphere, text, vec3, vec3Zero } from "../../../abstract-3d.js";
+import type { Group, Mesh, Scene } from "../../../abstract-3d.js";
+import {
+  alignedDimension,
+  bounds3FromPosAndSize,
+  box,
+  cylinder,
+  group,
+  line,
+  plane,
+  polygon,
+  roundHole,
+  shape,
+  sphere,
+  text,
+  vec2,
+  vec3,
+  vec3Length,
+  vec3Sub,
+  vec3Zero,
+} from "../../../abstract-3d.js";
+import { CYLINDER_SEGMENTS } from "../../shared/three-geometry.js";
 import type { CompiledScene, Item } from "./compile.js";
 import { compileScene, getItemMatrix } from "./compile.js";
 
@@ -28,6 +47,12 @@ const groupId = (g: Group): string => {
   const { id = "" }: Record<string, string | undefined> = g.data ?? {};
   return id;
 };
+
+const striped = { ...red, type: "stripes" } as const;
+/** The line items a mesh compiles to */
+const patternLines = (mesh: Mesh): ReadonlyArray<Mesh> =>
+  compileScene(scene([group([mesh])])).items.flatMap((i) => (i.role === "line" ? [i.mesh] : []));
+const lineLength = (m: Mesh): number => (m.geometry.type === "Line" ? vec3Length(vec3Sub(m.geometry.end, m.geometry.start)) : 0);
 
 describe("compileScene", () => {
   it("flattens nested groups into items with world matrices", () => {
@@ -72,6 +97,28 @@ describe("compileScene", () => {
   it("assigns roles by geometry type", () => {
     const g = group([box(vec3(1, 1, 1), red), text(vec3Zero, "A", 10, red), line(vec3Zero, vec3(1, 0, 0), 1, red)]);
     expect(compileScene(scene([g])).items.map((i) => i.role)).toEqual(["solid", "text", "line"]);
+  });
+
+  it("outlines a striped box's twelve edges, and a partial cylinder's rims and cut sides, as lines in its material's color", () => {
+    const boxed = patternLines(box(vec3(2, 4, 6), striped, vec3(10, 0, 0)));
+    expect([boxed.length, boxed.every((m) => m.material === striped)]).toEqual([12, true]);
+    // Each edge along one axis, as long as the box is along it, at its corners
+    expect(boxed.map(lineLength).sort((a, b) => a - b)).toEqual([2, 2, 2, 2, 4, 4, 4, 4, 6, 6, 6, 6]);
+    expect(boxed.every((m) => m.geometry.type === "Line" && [m.geometry.start.x, m.geometry.end.x].every((x) => x === 9 || x === 11))).toBe(true);
+    // Its two rims' segments, the axis, and at each cut its two edges to the axis and the one along its side
+    const quarter = patternLines(cylinder(vec3Zero, 1, 2, striped, vec3Zero, false, [], 0, Math.PI / 2));
+    expect(quarter).toHaveLength(2 * CYLINDER_SEGMENTS + 1 + 2 * 3);
+    expect(patternLines(cylinder(vec3Zero, 1, 2, striped, vec3Zero, false, [], 0, Math.PI * 2))).toHaveLength(2 * CYLINDER_SEGMENTS);
+    expect(patternLines(box(vec3(2, 4, 6), red))).toHaveLength(0);
+  });
+
+  it("outlines a striped plane and its holes, a shape's edges once each, and a polygon's triangles only along its own edges", () => {
+    expect(patternLines(plane(vec3Zero, vec2(2, 4), striped, vec3Zero, [roundHole(vec2(0, 0), 0.5)]))).toHaveLength(4 + CYLINDER_SEGMENTS);
+    const square = [vec2(0, 0), vec2(1, 0), vec2(1, 1), vec2(0, 1)];
+    // Its two sides' four edges each, and the four between them
+    expect(patternLines(shape(square, vec3Zero, striped, 1))).toHaveLength(12);
+    const [a, b, c, d] = [vec3(0, 0, 0), vec3(1, 0, 0), vec3(1, 1, 0), vec3(0, 1, 0)];
+    expect(patternLines(polygon([a, b, c, c, d, a], striped))).toHaveLength(4);
   });
 
   it("makes items of animated groups relative to an animation that rotates the group", () => {

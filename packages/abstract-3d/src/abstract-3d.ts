@@ -199,12 +199,22 @@ export type Material = {
 
 /**
  * Painted sheet and casings; galvanized sheet and base frames; aluminum profiles; stainless trays and fittings; copper pipes; plastic handles and
- * covers; rubber gaskets and seals; fabric filter media; glass windows
+ * covers; rubber gaskets and seals; fabric filter media; glass windows; stripes, e.g. to mark the room kept free for maintenance: the faces of a box,
+ * cylinder, plane, shape or polygon striped in the material's color over its see-through color, as `stripes` says, other geometries plain
  */
 export type MaterialType = (typeof materialTypes)[number];
 
 /** The material types; a material's `type` that isn't one, e.g. a number from a database, is ignored */
-export const materialTypes = ["painted", "galvanized", "aluminum", "stainless", "copper", "plastic", "rubber", "fabric", "glass"] as const;
+export const materialTypes = ["painted", "galvanized", "aluminum", "stainless", "copper", "plastic", "rubber", "fabric", "glass", "stripes"] as const;
+
+/**
+ * A stripes material's stripes, `spacing` apart in the scene's units, at `angle` radians from right towards up as the front, right or top view sees
+ * each face, whichever it faces in the scene, a tilted face's up along its slope; the same on opposite faces, so their stripes line up in those
+ * views, and on every solid whichever way it's turned; a cylinder's curved side's as it's unrolled in its own axes, the stripes meeting round it. The
+ * DXF renderer draws them as a HATCH on each flat face and each facet of a cylinder's curved side, which CAD programs show and Autodesk's viewer only
+ * in its 2D views
+ */
+export const stripes = { spacing: 60, angle: Math.PI / 4 } as const;
 
 /** The usual color of each material type, for a material whose data gives only its type */
 export const materialTypeColors: Record<MaterialType, string> = {
@@ -217,6 +227,7 @@ export const materialTypeColors: Record<MaterialType, string> = {
   rubber: "rgb(30, 30, 30)",
   fabric: "rgb(230, 230, 220)",
   glass: "rgb(210, 230, 235)",
+  stripes: "rgb(255, 150, 0)",
 };
 
 export type ImageMesh = {

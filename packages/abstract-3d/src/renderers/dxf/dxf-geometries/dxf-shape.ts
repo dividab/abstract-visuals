@@ -1,9 +1,8 @@
 import { type Shape, type Vec2, type Vec3, vec3, vec3RotCombine, vec3TransRot, vec3Zero } from "../../../abstract-3d.js";
+import { counterclockwise, cross, GEOMETRY_EPSILON, simplify } from "../../shared/shape-outline.js";
 import { dxfEnc3DFace } from "../dxf-encoding/dxf-3dface.js";
 import type { Handle } from "../dxf-encoding/dxf-common.js";
 import { dxfEnc3DFaceTriangle } from "../dxf-encoding/dxf-triangle.js";
-
-const GEOMETRY_EPSILON = 1e-9;
 
 type Triangle = readonly [Vec2, Vec2, Vec2];
 
@@ -29,26 +28,6 @@ export function dxfShape(s: Shape, style: string, parentPos: Vec3, parentRot: Ve
   });
   return [...side(half), ...side(-half), ...walls].join("");
 }
-
-const cross = (a: Vec2, b: Vec2, c: Vec2): number => (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x);
-
-/** Without repeated points, e.g. the first again at the end, or points on a straight line between their neighbors */
-function simplify(loop: ReadonlyArray<Vec2>): ReadonlyArray<Vec2> {
-  const distinct = loop.filter((p, i) => {
-    const prev = loop.at(i - 1)!;
-    return Math.abs(p.x - prev.x) > GEOMETRY_EPSILON || Math.abs(p.y - prev.y) > GEOMETRY_EPSILON;
-  });
-  return distinct.filter((b, i) => Math.abs(cross(distinct.at(i - 1)!, b, distinct[(i + 1) % distinct.length]!)) > GEOMETRY_EPSILON);
-}
-
-/** By its signed area, the shoelace formula */
-const counterclockwise = (loop: ReadonlyArray<Vec2>): ReadonlyArray<Vec2> =>
-  loop.reduce((area, p, i) => {
-    const q = loop[(i + 1) % loop.length]!;
-    return area + p.x * q.y - q.x * p.y;
-  }, 0) >= 0
-    ? loop
-    : loop.toReversed();
 
 /**
  * Triangles of a counterclockwise loop, cutting off a corner at a time that's convex and has no other point in it; a fan of what's left if none is,

@@ -21,6 +21,7 @@ import {
   sceneTextHeight,
 } from "../../abstract-3d.js";
 import type { Optional } from "../../utils.js";
+import { stripedGeometry } from "../shared/pattern-faces.js";
 import { svg } from "./svg-encoding.js";
 import type { SvgOptions, zOrderElement } from "./svg-geometries/shared.js";
 import { box } from "./svg-geometries/svg-box.js";
@@ -29,6 +30,7 @@ import { cylinder } from "./svg-geometries/svg-cylinder.js";
 import { image } from "./svg-geometries/svg-image.js";
 import { lathe } from "./svg-geometries/svg-lathe.js";
 import { line } from "./svg-geometries/svg-line.js";
+import { striped } from "./svg-geometries/svg-pattern.js";
 import { plane } from "./svg-geometries/svg-plane.js";
 import { polygon } from "./svg-geometries/svg-polygon.js";
 import { shape } from "./svg-geometries/svg-shape.js";
@@ -159,6 +161,10 @@ function svgMesh(
   opts: SvgOptions,
   textHeight: number
 ): ReadonlyArray<zOrderElement> {
+  const stripedMesh = stripedGeometry(mesh);
+  if (stripedMesh) {
+    return striped(stripedMesh, point, material, opts, parentPos, parentRot);
+  }
   switch (mesh.geometry.type) {
     case "Box":
       return box(mesh.geometry, point, material, opts, parentPos, parentRot);

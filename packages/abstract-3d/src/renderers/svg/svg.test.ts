@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 import type { Scene } from "../../abstract-3d.js";
-import { box, cylinder, group, image, lathe, line, plane, roundHole, shape, text, vec2, vec3, vec3TransRot, vec3Zero } from "../../abstract-3d.js";
+import {
+  box,
+  cylinder,
+  group,
+  image,
+  lathe,
+  line,
+  plane,
+  polygon,
+  roundHole,
+  shape,
+  text,
+  vec2,
+  vec3,
+  vec3TransRot,
+  vec3Zero,
+} from "../../abstract-3d.js";
+import type { SvgView } from "./svg-geometries/shared.js";
 import { render } from "./svg.js";
 
 const teal = { normal: "rgb(43, 103, 119)" };
@@ -98,5 +115,65 @@ describe("render", () => {
   it("draws a sketch on a background with each face its own path, as it covers the faces behind it, sharing their style in a group", () => {
     const { image } = render(scene, { only_stroke: true, stroke_thickness: 3, background: "rgb(255,255,255)" });
     expect(image.match(/<[a-z]+ /g)).toEqual(["<svg ", "<g ", "<path ", "<path ", "<circle "]);
+  });
+
+  it("draws a striped box's faces toward the viewer, each under its stripes laid in its plane, not the far side's crossing them", () => {
+    const orange = { normal: "rgb(255, 150, 0)", opacity: 0.2 };
+    const patterned = (view: SvgView): string =>
+      render(
+        {
+          bounds: { min: vec3(-500, -400, -300), max: vec3(500, 400, 300) },
+          groups: [group([box(vec3(1000, 800, 600), { ...orange, type: "stripes" })])],
+        },
+        { view }
+      ).image;
+    // Its front, the face and its stripes over it, 45° up across it as it's seen
+    const front = patterned("front");
+    expect(front.match(/<path /g)).toHaveLength(2);
+    expect(front.match(/<pattern [^>]*patternTransform="matrix\(1 0 0 -1 [^)]*\) rotate\(45\)"/g)).toHaveLength(1);
+    expect(patterned("top").match(/<pattern /g)).toHaveLength(1);
+    // From the top left its front, top and left side
+    expect(patterned(vec3(Math.atan(1 / Math.SQRT2), Math.PI / 4, 0)).match(/<pattern /g)).toHaveLength(3);
+    expect(render({ bounds: { min: vec3(-1, -1, -1), max: vec3(1, 1, 1) }, groups: [group([box(vec3(2, 2, 2), orange)])] }).image).not.toContain(
+      "<pattern"
+    );
+  });
+
+  it("draws a striped quarter cylinder as a quarter, its curved side's facets striped and not outlined", () => {
+    const { image } = render(
+      {
+        bounds: { min: vec3(0, -100, 0), max: vec3(200, 100, 200) },
+        groups: [group([cylinder(vec3Zero, 200, 200, { ...teal, type: "stripes" }, vec3Zero, false, [], 0, Math.PI / 2)])],
+      },
+      { view: vec3(Math.atan(1 / Math.SQRT2), Math.PI / 4, 0) }
+    );
+    // Its ends, cut sides and facets seen from the top left, the ends and cut sides outlined, the facets not but along their own edges
+    expect(image.match(/<pattern /g)?.length).toBeGreaterThan(4);
+    expect(image).toMatch(/\{fill:rgb\(43, 103, 119\);fill-opacity:1;stroke:none\}/);
+    expect(image).toMatch(/\{fill:rgb\(43, 103, 119\);fill-opacity:1;stroke:rgb\(43, 103, 119\);stroke-width:0\.7\}/);
+  });
+
+  it("outlines a striped cylinder's curved side along its rims and where it turns away, not between its facets", () => {
+    const { image } = render({
+      bounds: { min: vec3(-100, -100, -100), max: vec3(100, 100, 100) },
+      groups: [group([cylinder(vec3Zero, 100, 200, { ...teal, type: "stripes" }, vec3Zero, false, [], 0, Math.PI * 2)])],
+    });
+    // From the front, its ends seen edge on: each facet toward the viewer its two rims' lines, the two at its sides also their outer edge
+    const lines = (image.match(/<path [^>]*d="M[^"]*M[^"]*"/g) ?? []).map((tag) => tag.match(/M/g)?.length ?? 0).sort((a, b) => a - b);
+    expect(lines).toEqual([2, 2, 2, 2, 2, 2, 3, 3]);
+  });
+
+  it("stripes a plane from either side leaving out its holes, and outlines a polygon's triangles only along its own edges", () => {
+    const striped = { ...teal, type: "stripes" } as const;
+    const bounds = { min: vec3(-100, -100, -100), max: vec3(100, 100, 100) };
+    const holed = plane(vec3Zero, vec2(200, 100), striped, vec3Zero, [roundHole(vec2(0, 0), 20)]);
+    for (const view of ["front", "back"] as const) {
+      const { image } = render({ bounds, groups: [group([holed])] }, { view });
+      expect([image.match(/<pattern /g)?.length, image.match(/fill="url\(#[^"]+\)" fill-rule="evenodd"/g)?.length]).toEqual([1, 1]);
+    }
+    // A square of two triangles, each outlined along its two sides of the square, not the diagonal they share
+    const [a, b, c, d] = [vec3(-50, -50, 0), vec3(50, -50, 0), vec3(50, 50, 0), vec3(-50, 50, 0)];
+    const { image } = render({ bounds, groups: [group([polygon([a, b, c, c, d, a], striped)])] });
+    expect((image.match(/<path [^>]*d="M[^"]*M[^"]*"/g) ?? []).map((tag) => tag.match(/M/g)?.length)).toEqual([2, 2]);
   });
 });

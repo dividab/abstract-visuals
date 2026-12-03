@@ -13,6 +13,7 @@ const colors: Record<MaterialType, string> = {
   rubber: "rgb(30, 30, 32)",
   fabric: "rgb(245, 95, 170)",
   glass: "rgb(200, 222, 232)",
+  stripes: "rgb(255, 150, 0)",
 };
 
 const step = 450;
@@ -21,7 +22,8 @@ const label = { normal: "rgb(90, 90, 90)" };
 export const materialsScene: Scene = {
   bounds: bounds3FromPosAndSize(vec3(((materialTypes.length - 1) * step) / 2, 160, -200), vec3(materialTypes.length * step, 320, 1300)),
   groups: materialTypes.map((type, i) => {
-    const material = { normal: colors[type], type };
+    // Stripes see-through, as they're opaque over the material's color
+    const material = { normal: colors[type], type, ...(type === "stripes" ? { opacity: 0.2 } : {}) };
     return group(
       [
         box(vec3(300, 300, 300), material, vec3(0, 150, 200), vec3Zero, [], 2),

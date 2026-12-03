@@ -2,6 +2,7 @@ import { Color, type Vector4 } from "three";
 import type { GroupType, Material, MaterialType } from "../../../abstract-3d.js";
 import { materialTypes } from "../../../abstract-3d.js";
 import { shade } from "../../../utils.js";
+import { stripedGeometry } from "../../shared/pattern-faces.js";
 import type { Item, Target } from "../compile/compile.js";
 
 /** Material classes and per-instance colors of items, by the viewer's state, as the r3f renderer's materials */
@@ -45,7 +46,7 @@ export type PaintState = StructureState & {
 /** Items of one material class share a material, and are drawn in one batch */
 export type MaterialClass = {
   readonly lit: boolean;
-  /** A physical finish of its own, its metalness and roughness unless the material has its own */
+  /** A physical finish of its own, its metalness and roughness unless the material has its own; stripes on its geometry's faces */
   readonly type?: MaterialType;
   /** Set without a type; with one, only the material's own */
   readonly metalness?: number;
@@ -126,15 +127,16 @@ export function getMaterialClass(item: Item, { materialState, disabled }: Target
       }
       // A material state's color and finish replace the material's
       const mat = materialState ? stateMaterials[materialState] : material;
-      // Only a known type, as data may have a type of its own, e.g. a number
-      const type = item.role === "solid" && materialTypes.includes(mat.type as MaterialType) ? mat.type : undefined;
+      // Only a known type, as data may have a type of its own, e.g. a number; stripes only on a geometry they're drawn on, else it's plain
+      const known = item.role === "solid" && materialTypes.includes(mat.type as MaterialType);
+      const type = known && (mat.type !== "stripes" || stripedGeometry(item.mesh)) ? mat.type : undefined;
       const opacity = getOpacity(material);
-      // An invisible solid, e.g. a pick box, has no nearest layer to show, and its depth would hide the see-through solids and selection behind it
       return {
         lit: item.role === "solid" && material.lit !== false,
         ...(type ? { type, metalness: mat.metalness, roughness: mat.roughness } : { metalness: mat.metalness ?? 0, roughness: mat.roughness ?? 1 }),
         side: item.role === "text" || material.backfaceCulling ? "front" : "double",
         transparent: opacity < 1,
+        // An invisible solid, e.g. a pick box, has no nearest layer to show, and its depth would hide the see-through solids and selection behind it
         ...(opacity < 1 && opacity > 0 ? { nearestOnly: true } : {}),
         castShadow: item.role === "solid" && opacity === 1 && material.castShadow !== false,
       };

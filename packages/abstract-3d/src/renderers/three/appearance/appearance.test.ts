@@ -1,7 +1,7 @@
 import { Color, Vector4 } from "three";
 import { assert, describe, expect, it } from "vitest";
 import type { Material, Mesh } from "../../../abstract-3d.js";
-import { box, image, line, text, vec3, vec3Zero } from "../../../abstract-3d.js";
+import { box, cylinder, image, line, plane, sphere, text, vec2, vec3, vec3Zero } from "../../../abstract-3d.js";
 import { shade } from "../../../utils.js";
 import type { Item, Style, Target } from "../compile/compile.js";
 import type { MaterialClass, PaintState } from "./appearance.js";
@@ -96,6 +96,18 @@ describe("getMaterialClass", () => {
     const disabled = classify(solid({ normal: red, type: "painted" }), group, { relationsActive: true });
     expect(disabled).toMatchObject({ lit: false, side: "double", transparent: true });
     expect(classify(solid({ normal: red, type: "galvanized", metalness: 0.9 }), group, { relationsActive: true })).toEqual(disabled);
+  });
+
+  it("gives a stripes material's box or cylinder its type's class, see-through, but not while disabled, which fades it, nor a sphere, drawn plain", () => {
+    const orange = { normal: "rgb(255, 150, 0)", opacity: 0.2, type: "stripes" } as const;
+    const striped = item(box(vec3(1, 1, 1), orange));
+    expect(classify(striped, group)).toMatchObject({ type: "stripes", lit: true, transparent: true, nearestOnly: true });
+    expect(classify(item(cylinder(vec3Zero, 1, 1, orange, vec3Zero, false, [], 0, Math.PI / 2)), group).type).toBe("stripes");
+    // Another geometry plain
+    expect(classify(item(sphere(1, orange)), group)).toMatchObject({ lit: true, transparent: true });
+    expect(classify(item(sphere(1, orange)), group).type).toBeUndefined();
+    expect(classify(striped, group, { relationsActive: true }).type).toBeUndefined();
+    expect(classify(item(plane(vec3Zero, vec2(1, 1), orange)), group).type).toBe("stripes");
   });
 
   it("uses the material state's metalness and roughness", () => {

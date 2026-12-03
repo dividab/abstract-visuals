@@ -1,7 +1,6 @@
 import { type Cylinder, type Vec3, equals, vec3, vec3RotCombine, vec3TransRot, vec3Zero } from "../../../abstract-3d.js";
 import { dxfEnc3DFace } from "../dxf-encoding/dxf-3dface.js";
 import type { Handle } from "../dxf-encoding/dxf-common.js";
-import { dxfEnc3DFaceTriangle } from "../dxf-encoding/dxf-triangle.js";
 
 export function dxfCylinder(c: Cylinder, style: string, sides: number, parentPos: Vec3, parentRot: Vec3, handleRef: Handle): string {
   const pos = vec3TransRot(c.pos, parentPos, parentRot);
@@ -33,8 +32,11 @@ export function dxfCylinder(c: Cylinder, style: string, sides: number, parentPos
       const prevBot = botVec3Array[i - 1]!;
       const prevTop = topVec3Array[i - 1]!;
       if (!c.open) {
+        // An end's slices show only their part of its rim, not the seams to its center, 1 + 4 + 8: the edge from the center, the repeated corner's and
+        // the edge back to the center
         dxfString +=
-          dxfEnc3DFaceTriangle(botPos, prevBot, currBot, style, handleRef) + dxfEnc3DFaceTriangle(topPos, prevTop, currTop, style, handleRef);
+          dxfEnc3DFace(botPos, prevBot, currBot, currBot, style, handleRef, undefined, 13) +
+          dxfEnc3DFace(topPos, prevTop, currTop, currTop, style, handleRef, undefined, 13);
       }
       dxfString += dxfEnc3DFace(currBot, prevBot, prevTop, currTop, style, handleRef);
     }
