@@ -147,8 +147,8 @@ const finishes: Record<MaterialType, MeshPhysicalMaterialParameters> = {
   rubber: { metalness: 0, roughness: 0.9 },
   fabric: { metalness: 0, roughness: 1, sheen: 1, sheenRoughness: 0.8, sheenColor: 0x888888 },
   glass: { metalness: 0, roughness: 0.05, specularIntensity: 1 },
-  // Its own stripes, no finish
-  stripes: {},
+  // Its own stripes, no finish: no specular, which a dielectric otherwise has, a highlight and the studio's reflections at a slant
+  stripes: { specularIntensity: 0 },
 };
 
 /**

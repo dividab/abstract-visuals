@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [Unreleased]
+## [5.8.2] - 2026-12-03
+
+- Fixed: the three.js viewer draws a `stripes` material without specular, only its diffuse color, as it has no finish. It had a plain dielectric's highlights and the studio's reflections at a slant
 
 ## [5.8.0] - 2026-12-03
 
