@@ -495,8 +495,8 @@ function componentDxf(
     entities += "71\n" + attachmentPoint.toString() + "\n";
 
     /**
-     * autodesk specifies that the group code 50's value should be written in radians, but its actually degrees...
-     * so let's use 11, 21, and 31(which overrides 50 if present) to be more sure
+     * Autodesk specifies that the group code 50's value should be written in radians, but its actually degrees... so let's use 11, 21, and 31(which
+     * overrides 50 if present) to be more sure
      */
     entities += "11\n" + dirX.toString() + "\n";
     entities += "21\n" + dirY.toString() + "\n";
@@ -736,7 +736,7 @@ function remapHandleIds(
 
       // group codes are always even numbers.
       // if we are not parsing a group code, just copy
-      if((i % 2) !== 0) {
+      if (i % 2 !== 0) {
         i++;
         out.push(line);
         continue;
@@ -772,7 +772,7 @@ function remapHandleIds(
       }
 
       //remap layers
-      if (!inEntityHeader  && i + 1 < lines.length && groupCode === layerGroupCode) {
+      if (!inEntityHeader && i + 1 < lines.length && groupCode === layerGroupCode) {
         out.push(groupCode);
         out.push(`${newName}_${next}`);
         i += 2;
