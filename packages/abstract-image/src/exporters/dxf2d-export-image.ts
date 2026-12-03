@@ -465,11 +465,17 @@ function componentDxf(
   }
 
   if (c.type === "text") {
-    const horizontalAlignment = c.horizontalGrowthDirection === "left" ? 2 : c.horizontalGrowthDirection === "uniform" ? 1 : 0;
-    const verticalAlignment = c.verticalGrowthDirection === "up" ? 0 : c.verticalGrowthDirection === "uniform" ? 2 : 3;
     const fontSize = c.fontSize - 2;
+    const col = c.horizontalGrowthDirection === "left" ? 2 : c.horizontalGrowthDirection === "uniform" ? 1 : 0;
+    const row = c.verticalGrowthDirection === "up" ? 2 : c.verticalGrowthDirection === "uniform" ? 1 : 0;
+    const attachmentPoint = row * 3 + col + 1;
 
-    entities += "0\nTEXT\n";
+    const ccwRadAngle = (-c.clockwiseRotationDegrees / 180.0) * Math.PI;
+    const dirX = Math.cos(ccwRadAngle);
+    const dirY = Math.sin(ccwRadAngle);
+    const dirZ = 0.0;
+
+    entities += "0\nMTEXT\n";
     entities += "5\n" + newHandle() + "\n";
     entities += "330\n" + modelSpaceHandle + "\n";
     entities += "100\nAcDbEntity\n";
@@ -481,28 +487,22 @@ function componentDxf(
       entities += "420\n" + colorToInteger(c.textColor) + "\n";
     }
 
-    entities += "100\nAcDbText\n";
+    entities += "100\nAcDbMText\n";
     entities += "10\n" + c.position.x.toString() + "\n";
     entities += "20\n" + invert(c.position.y, size.height) + "\n";
     entities += "30\n0.0\n";
     entities += "40\n" + fontSize.toString() + "\n";
-    entities += "1\n" + c.text + "\n";
-    entities += "50\n0.0\n";
-    entities += "41\n1.0\n";
-    entities += "7\nSTANDARD\n";
-    entities += "71\n0\n";
-    entities += "72\n" + horizontalAlignment.toString() + "\n";
+    entities += "71\n" + attachmentPoint.toString() + "\n";
 
-    if (horizontalAlignment === 0 && verticalAlignment === 0) {
-      entities += "100\nAcDbText\n";
-      entities += "73\n0\n";
-    } else {
-      entities += "11\n" + c.position.x.toString() + "\n";
-      entities += "21\n" + invert(c.position.y, size.height) + "\n";
-      entities += "31\n0\n";
-      entities += "100\nAcDbText\n";
-      entities += "73\n" + verticalAlignment.toString() + "\n";
-    }
+    /**
+     * autodesk specifies that the group code 50's value should be written in radians, but its actually degrees...
+     * so let's use 11, 21, and 31(which overrides 50 if present) to be more sure
+     */
+    entities += "11\n" + dirX.toString() + "\n";
+    entities += "21\n" + dirY.toString() + "\n";
+    entities += "31\n" + dirZ.toString() + "\n";
+
+    entities += "1\n" + c.text.replace(/\r\n|\r|\n/g, "\\P") + "\n"; //it needs to be encoded. new lines are \P in dxf, not \n or \r
 
     return [entities, blocks, blockRecords, layers];
   }
@@ -733,6 +733,15 @@ function remapHandleIds(
       if (line === undefined) {
         break;
       }
+
+      // group codes are always even numbers.
+      // if we are not parsing a group code, just copy
+      if((i % 2) !== 0) {
+        i++;
+        out.push(line);
+        continue;
+      }
+
       const groupCode = line.trim();
       const next = (lines[i + 1] ?? "").trim();
 
@@ -763,7 +772,7 @@ function remapHandleIds(
       }
 
       //remap layers
-      if (!inEntityHeader && i + 1 < lines.length && groupCode === layerGroupCode) {
+      if (!inEntityHeader  && i + 1 < lines.length && groupCode === layerGroupCode) {
         out.push(groupCode);
         out.push(`${newName}_${next}`);
         i += 2;
