@@ -109,8 +109,8 @@ function componentToSvg(component: Component, context: Context): string {
       }
       const fontSize = round(component.fontSize, context);
       const position = { x: round(component.position.x, context), y: round(component.position.y, context) };
-      const alignmentBaseline = getBaselineAdjustment(component.verticalGrowthDirection);
-      const font = `text-anchor:${getTextAnchor(component.horizontalGrowthDirection)};font-size:${fontSize}px;font-weight:${component.fontWeight};${component.fontFamily ? `font-family:${component.fontFamily};` : ""}`;
+      // Its baseline on its text, which its tspans inherit, as Firefox has no alignment-baseline
+      const font = `text-anchor:${getTextAnchor(component.horizontalGrowthDirection)};dominant-baseline:${getBaselineAdjustment(component.verticalGrowthDirection)};font-size:${fontSize}px;font-weight:${component.fontWeight};${component.fontFamily ? `font-family:${component.fontFamily};` : ""}`;
       const transform = ` transform="rotate(${component.clockwiseRotationDegrees} ${position.x} ${position.y})"`;
       // Its lines' tspans, each a tspan per run alternating outside and inside <sub>
       let tSpans = "";
@@ -119,8 +119,8 @@ function componentToSvg(component: Component, context: Context): string {
         let inside = false;
         for (const run of line.split(/<\/?sub>/)) {
           tSpans += inside
-            ? `<tspan baseline-shift="sub" font-size="${round(fontSize * 0.8, context)}" alignment-baseline="${alignmentBaseline}">${escapeXml(run)}</tspan>`
-            : `<tspan alignment-baseline="${alignmentBaseline}">${escapeXml(run)}</tspan>`;
+            ? `<tspan baseline-shift="sub" font-size="${round(fontSize * 0.8, context)}">${escapeXml(run)}</tspan>`
+            : `<tspan>${escapeXml(run)}</tspan>`;
           inside = !inside;
         }
         tSpans += "</tspan>";

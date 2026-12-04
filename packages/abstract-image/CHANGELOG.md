@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [14.3.2] - 2026-12-04
+
+- Fixed: `createSVG` and `ReactSvg` set a text's baseline as `dominant-baseline` on its `<text>`, which its tspans inherit, instead of `alignment-baseline` on each tspan, which Firefox ignores, so it drew a text growing down sitting on its y instead of hanging below it, and a uniform one above its center. svg-to-pdfkit reads it too.
+
 ## [14.3.0] - 2026-11-24
 
 - Added: `createSVG`'s `decimals`, to which it rounds coordinates, sizes and stroke widths, e.g. `33.33` instead of `33.333333333333336` for 2, a sub image's to as many more as it's scaled up; not rounded without.

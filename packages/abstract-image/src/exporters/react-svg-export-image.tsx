@@ -264,12 +264,13 @@ function renderComponent(component: Component, imageDataByUrl: ImageDataByUrl, k
 
 function renderText(component: Text, key: number): React.JSX.Element {
   const { position, fontSize } = component;
-  const alignmentBaseline = getBaselineAdjustment(component.verticalGrowthDirection);
   const transform = `rotate(${component.clockwiseRotationDegrees} ${position.x} ${position.y})`;
   const id = makeIdAttr(component.id);
   const className = makePartClass(component.id, component.className);
   const style = {
     textAnchor: getTextAnchor(component.horizontalGrowthDirection),
+    // Its baseline on its text, which its tspans inherit, as Firefox has no alignment-baseline
+    dominantBaseline: getBaselineAdjustment(component.verticalGrowthDirection),
     fontSize: `${fontSize}px`,
     fontWeight: getTextFontWeight(component.fontWeight),
     fontFamily: component.fontFamily,
@@ -282,13 +283,11 @@ function renderText(component: Text, key: number): React.JSX.Element {
     for (const [j, run] of line.split(/<\/?sub>/).entries()) {
       runs.push(
         j % 2 === 1 ? (
-          <tspan key={j} baselineShift="sub" alignmentBaseline={alignmentBaseline} style={subStyle}>
+          <tspan key={j} baselineShift="sub" style={subStyle}>
             {run}
           </tspan>
         ) : (
-          <tspan key={j} alignmentBaseline={alignmentBaseline}>
-            {run}
-          </tspan>
+          <tspan key={j}>{run}</tspan>
         )
       );
     }

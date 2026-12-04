@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [5.8.3] - 2026-12-04
+
+- Fixed: the svg renderer centers its texts on their position with `dominant-baseline`, which Firefox reads, instead of `alignment-baseline`, which it ignores, so they sat above it
+
 ## [5.8.2] - 2026-12-03
 
 - Fixed: the three.js viewer draws a `stripes` material without specular, only its diffuse color, as it has no finish. It had a plain dielectric's highlights and the studio's reflections at a slant

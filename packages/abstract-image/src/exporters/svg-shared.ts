@@ -26,9 +26,10 @@ export function getBinaryImageHref(format: BinaryFormat, bytes: Uint8Array): str
   return `data:image/svg+xml;base64,${fromByteArray(stripped)}`;
 }
 
-export function getBaselineAdjustment(d: GrowthDirection): "baseline" | "central" | "hanging" {
+/** A text's `dominant-baseline`, which has `alphabetic` where `alignment-baseline` had `baseline` */
+export function getBaselineAdjustment(d: GrowthDirection): "alphabetic" | "central" | "hanging" {
   if (d === "up") {
-    return "baseline";
+    return "alphabetic";
   }
   if (d === "uniform") {
     return "central";

@@ -245,7 +245,7 @@ function svgHoleMask(pos: Vec2, rot: Vec3, min: Vec2, size: Vec2, holes: Readonl
 }
 
 export const svgText = (text: string, matrix: string, color: string, font: string, fontSize: number): string =>
-  `<text font-family="${font}" font-size="${fontSize}px" text-anchor="middle" alignment-baseline="middle" fill="${color}" transform="${matrix}">${text}</text>`;
+  `<text font-family="${font}" font-size="${fontSize}px" text-anchor="middle" dominant-baseline="middle" fill="${color}" transform="${matrix}">${text}</text>`;
 
 export type EmbededImage = { readonly type: "url"; readonly url: string } | { readonly type: "svg"; readonly svg: string };
 
