@@ -4,7 +4,7 @@ import { ImageRun } from "docx";
 import type { Image } from "../../abstract-document/atoms/image.js";
 import type * as AD from "../../abstract-document/index.js";
 import type { TextStyle } from "../../abstract-document/styles/text-style.js";
-import { fromBase64, rawSvgPrefix } from "../shared/base-64.js";
+import { fromBase64, rawSvgPrefix, toBase64 } from "../shared/base-64.js";
 
 const abstractDocPointsToDocxPxRatio = 1; // Set to 1 for now to minimize impact. Can be adjusted to better match PDF image dimensions
 
@@ -53,7 +53,7 @@ export function renderImage(image: Image, textStyle: TextStyle, resources: AD.Re
 
   return new ImageRun({
     type: "svg",
-    data: Buffer.from(svg, "utf8"),
+    data: new TextEncoder().encode(svg),
     transformation,
     fallback: fallbackImage,
   });
@@ -87,7 +87,7 @@ function binaryImageToImageRun(
     if (format === "png" || format === "jpg" || format === "jpeg") {
       return new ImageRun({
         type: format === "png" ? "png" : "jpg",
-        data: Buffer.from(component.data.bytes.buffer, component.data.bytes.byteOffset, component.data.bytes.byteLength),
+        data: component.data.bytes,
         transformation,
       });
     }
@@ -95,7 +95,7 @@ function binaryImageToImageRun(
     if (format === "svg") {
       return new ImageRun({
         type: "svg",
-        data: Buffer.from(component.data.bytes),
+        data: component.data.bytes,
         transformation,
         fallback: fallbackImage,
       });
@@ -115,7 +115,7 @@ function binaryImageToImageRun(
 
       return new ImageRun({
         type: "svg",
-        data: Buffer.from(svg, "utf8"),
+        data: new TextEncoder().encode(svg),
         transformation,
         fallback: fallbackImage,
       });
@@ -260,10 +260,7 @@ function binaryImageToSvg(
   }
 
   if (format === "png" || format === "jpg" || format === "jpeg") {
-    const mime = format === "png" ? "image/png" : "image/jpeg";
-    const base64 = Buffer.from(component.data.bytes.buffer, component.data.bytes.byteOffset, component.data.bytes.byteLength).toString("base64");
-
-    return `<image x="${component.topLeft.x}" y="${component.topLeft.y}" width="${width}" height="${height}" href="data:${mime};base64,${base64}" />`;
+    return `<image x="${component.topLeft.x}" y="${component.topLeft.y}" width="${width}" height="${height}" href="${toBase64(component.data.bytes)}" />`;
   }
 
   if (format === "svg") {

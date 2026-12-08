@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [20.5.17] - 2026-12-08
+
+- Fixed: the DOCX exporter works in the browser for a document with images. It made their data with Node's `Buffer`, so `exportToHTML5Blob` failed with `Buffer is not defined` where there's no polyfill for it. It now embeds the image's bytes as they are and encodes an SVG with `TextEncoder`.
+
 ## [20.5.14] - 2026-11-26
 
 - Added: a `borderRadius` on table cell styles that rounds the corners of the cell's background in the PDF exporter, e.g. `borderRadius="6"` or per corner `borderRadius="6 6 0 0"` (top left, top right, bottom right, bottom left, or 1-3 values as in CSS). A radius is capped at half the cell's shorter side. Borders stay straight, and the DOCX exporter ignores it since Word can't round cell shading.
