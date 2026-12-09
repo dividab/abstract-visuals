@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [5.8.4] - 2026-12-09
+
+- Fixed: the step renderer exports an `AbstractImage` image's drawing, e.g. a symbol, as wires, one product of all its lines, polylines, polygons, rectangles and ellipses, placed as the dxf renderer places them. It left out every image, as STEP has no bitmaps, which only a `Url` image is
+
 ## [5.8.3] - 2026-12-04
 
 - Fixed: the svg renderer centers its texts on their position with `dominant-baseline`, which Firefox reads, instead of `alignment-baseline`, which it ignores, so they sat above it

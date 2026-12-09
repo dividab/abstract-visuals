@@ -1,3 +1,4 @@
+import * as AI from "abstract-image";
 import { describe, expect, it } from "vitest";
 import type { Mesh } from "../../abstract-3d.js";
 import {
@@ -8,6 +9,7 @@ import {
   culledLine,
   cylinder,
   group,
+  image,
   line,
   plane,
   polygon,
@@ -150,6 +152,24 @@ describe("step", () => {
   it("colors by hex and rgb() colors alike", () => {
     expect(step([box(vec3(1, 1, 1), { normal: "#F4F8F4" })])).toContain("COLOUR_RGB('',0.957,0.973,0.957)");
     expect(step([box(vec3(1, 1, 1), { normal: "rgb(244, 248, 244)" })])).toContain("COLOUR_RGB('',0.957,0.973,0.957)");
+  });
+
+  it("exports an image's drawing as wires, one product of all its lines, and leaves out a url image", () => {
+    const p = AI.createPoint;
+    const drawing = AI.createAbstractImage(p(0, 0), AI.createSize(100, 100), AI.transparent, [
+      AI.createGroup("symbol", [
+        AI.createLine(p(0, 0), p(100, 100), AI.black, 1),
+        AI.createPolyLine([p(0, 100), p(50, 50), p(100, 100)], AI.black, 1),
+        AI.createPolygon([p(0, 0), p(100, 0), p(50, 50)], AI.black, 1, AI.transparent),
+        AI.createRectangle(p(10, 10), p(90, 90), AI.black, 1, AI.transparent),
+        AI.createEllipse(p(20, 20), p(80, 80), AI.black, 1, AI.transparent),
+      ]),
+    ]);
+    const s = step([image(vec3(200, 200, 0), red, { type: "AbstractImage", image: drawing }, vec3Zero, vec3Zero, { x: true, y: false })]);
+    expect([count(s, "POLYLINE"), count(s, "GEOMETRIC_CURVE_SET"), count(s, "PRODUCT")]).toEqual([5, 1, 1]);
+    // A closed outline ends where it starts: the rectangle's four corners and the first again
+    expect(s).toMatch(/POLYLINE\('',\((#\d+),#\d+,#\d+,#\d+,\1\)\)/);
+    expect(count(step([image(vec3(200, 200, 0), red, { type: "Url", url: "a.png" })]), "PRODUCT")).toBe(0);
   });
 
   it("leaves out text", () => {

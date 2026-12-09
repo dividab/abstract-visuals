@@ -15,6 +15,7 @@ import {
 import { stepBox } from "./step-geometries/step-box.js";
 import { stepCone } from "./step-geometries/step-cone.js";
 import { stepCylinder } from "./step-geometries/step-cylinder.js";
+import { stepImage } from "./step-geometries/step-image.js";
 import { stepLine } from "./step-geometries/step-line.js";
 import { stepPlane } from "./step-geometries/step-plane.js";
 import { stepPolygon } from "./step-geometries/step-polygon.js";
@@ -93,9 +94,11 @@ function stepGroup(g: Group, parentPos: Vec3, parentRot: Vec3, m: MutableStep): 
       case "CulledLine":
         stepLine(mesh.geometry, mesh.material, pos, rot, m);
         break;
-      // Text's background is a mesh of its own, from groupTextBackgrounds; STEP has no images
-      case "Text":
       case "Image":
+        stepImage(mesh.geometry, mesh.material, pos, rot, m);
+        break;
+      // Text's background is a mesh of its own, from groupTextBackgrounds
+      case "Text":
         break;
       default:
         exhaustiveCheck(mesh.geometry);
