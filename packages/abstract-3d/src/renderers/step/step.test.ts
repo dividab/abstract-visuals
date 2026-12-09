@@ -1,4 +1,4 @@
-import * as AI from "abstract-image";
+import type * as AI from "abstract-image";
 import { describe, expect, it } from "vitest";
 import type { Mesh } from "../../abstract-3d.js";
 import {
@@ -30,6 +30,11 @@ const red = { normal: "rgb(255, 0, 0)" };
 const step = (meshes: ReadonlyArray<Mesh>, rot = vec3Zero): string => render({ bounds: bounds3Zero, groups: [group(meshes, vec3(10, 20, 30), rot)] });
 const count = (s: string, entity: string): number => s.split(` = ${entity}(`).length - 1;
 const refs = (s: string): ReadonlyArray<string> => Array.from(s.matchAll(/#(\d+)/g), (match) => match.at(1) ?? "");
+
+// An image's drawing as literals, as the lint checks tests before abstract-image is built, when its functions have no types
+const p = (x: number, y: number): AI.Point => ({ x, y });
+const none: AI.Color = { a: 0, r: 255, g: 255, b: 255 };
+const stroke = { strokeColor: { a: 255, r: 0, g: 0, b: 0 }, strokeThickness: 1, strokeDashStyle: { dashes: [], offset: 0 }, id: undefined };
 
 /**
  * Per solid, whether every edge is walked once each way by its faces' loops, as in a closed shell; an edge's sense in a loop flips if the loop's face
@@ -155,16 +160,24 @@ describe("step", () => {
   });
 
   it("exports an image's drawing as wires, one product of all its lines, and leaves out a url image", () => {
-    const p = AI.createPoint;
-    const drawing = AI.createAbstractImage(p(0, 0), AI.createSize(100, 100), AI.transparent, [
-      AI.createGroup("symbol", [
-        AI.createLine(p(0, 0), p(100, 100), AI.black, 1),
-        AI.createPolyLine([p(0, 100), p(50, 50), p(100, 100)], AI.black, 1),
-        AI.createPolygon([p(0, 0), p(100, 0), p(50, 50)], AI.black, 1, AI.transparent),
-        AI.createRectangle(p(10, 10), p(90, 90), AI.black, 1, AI.transparent),
-        AI.createEllipse(p(20, 20), p(80, 80), AI.black, 1, AI.transparent),
-      ]),
-    ]);
+    const drawing: AI.AbstractImage = {
+      topLeft: p(0, 0),
+      size: { width: 100, height: 100 },
+      backgroundColor: none,
+      components: [
+        {
+          type: "group",
+          name: "symbol",
+          children: [
+            { type: "line", start: p(0, 0), end: p(100, 100), ...stroke },
+            { type: "polyline", points: [p(0, 100), p(50, 50), p(100, 100)], ...stroke },
+            { type: "polygon", points: [p(0, 0), p(100, 0), p(50, 50)], fillColor: none, ...stroke },
+            { type: "rectangle", topLeft: p(10, 10), bottomRight: p(90, 90), fillColor: none, ...stroke },
+            { type: "ellipse", topLeft: p(20, 20), bottomRight: p(80, 80), fillColor: none, ...stroke },
+          ],
+        },
+      ],
+    };
     const s = step([image(vec3(200, 200, 0), red, { type: "AbstractImage", image: drawing }, vec3Zero, vec3Zero, { x: true, y: false })]);
     expect([count(s, "POLYLINE"), count(s, "GEOMETRIC_CURVE_SET"), count(s, "PRODUCT")]).toEqual([5, 1, 1]);
     // A closed outline ends where it starts: the rectangle's four corners and the first again
