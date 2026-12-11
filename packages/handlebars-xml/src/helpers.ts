@@ -295,6 +295,22 @@ const round: HelperFunc = {
   func: (n: number, d: number) => Math.round(n * 10 ** d) / 10 ** d,
 };
 
+const isEven: HelperFunc = {
+  name: "isEven",
+  description: "Checks if a number is an even integer",
+  args: [{ name: "number", description: "The number to check", type: num }],
+  returnType: bool,
+  func: (n: number): boolean => n % 2 === 0,
+};
+
+const isOdd: HelperFunc = {
+  name: "isOdd",
+  description: "Checks if a number is an odd integer",
+  args: [{ name: "number", description: "The number to check", type: num }],
+  returnType: bool,
+  func: (n: number): boolean => Math.abs(n % 2) === 1,
+};
+
 export const helpers: ReadonlyArray<HelperFunc> = [
   and,
   or,
@@ -314,6 +330,8 @@ export const helpers: ReadonlyArray<HelperFunc> = [
   sortBy,
   arrayLength,
   round,
+  isEven,
+  isOdd,
 ];
 
 // -- Diffucult to validate and give completion

@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+- Added: `isEven` and `isOdd` helpers, true when a number is an even or odd integer, e.g. `{{#if (isOdd index)}}`.
+
 ## [0.6.5] - 2026-11-20
 
 - Added: `startsWith` helper, true when a text starts with a prefix, e.g. `{{#if (startsWith key "alert_config_validation_")}}`.
