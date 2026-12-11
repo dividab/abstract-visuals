@@ -2,7 +2,11 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [5.9.0] - 2026-12-11
+## [5.8.6] - 2026-12-11
+
+- Fixed: the svg renderer's `gray_scale` grays a color to whole numbers, e.g. `rgb(50,50,50)` stays `rgb(50,50,50)`. It gave fractions, `rgb(50.05,50.05,50.05)`, which svg-to-pdfkit can't read, so in a PDF the lines, e.g. the dimensions', had no stroke and the fills were black
+
+## [5.8.5] - 2026-12-11
 
 - Added: the three.js viewer's option `dimensionFontSize`, the dimensions' text height in CSS pixels where the scene is fitted, e.g. the page's rem, for a scene of 3600 or larger, up to a step of 2^¼ larger, as `textHeightForSize` steps it with the scene's size. The scene is then fitted with its dimensions drawn at that height, so they stay inside the buffer zones, a little smaller where they take more room than its bounds leave. A new font size compiles, builds and fits the scene once
 - Added: `textHeightForSize` takes the base text height, 32 by default; `textHeightForScreen` gives the text height that's a font size on screen at a fit's world units per pixel; `dimensionsBounds` gives the bounds of dimensions as they're drawn at a text height
