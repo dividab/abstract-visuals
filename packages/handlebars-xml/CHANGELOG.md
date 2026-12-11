@@ -5,6 +5,7 @@ All notable changes to this project will be documented in this file. The format 
 ## [Unreleased]
 
 - Added: `isEven` and `isOdd` helpers, true when a number is an even or odd integer, e.g. `{{#if (isOdd index)}}`.
+- Added: `modulo` helper, the remainder of a divided by b with the sign of a, e.g. `{{#if (equal (modulo index 3) 0)}}`.
 
 ## [0.6.5] - 2026-11-20
 

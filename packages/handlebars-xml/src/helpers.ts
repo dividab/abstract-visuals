@@ -116,6 +116,17 @@ const divide: HelperFunc = {
   func: (a: number, b: number) => a / b,
 };
 
+const modulo: HelperFunc = {
+  name: "modulo",
+  description: "Remainder of a divided by b, with the sign of a",
+  args: [
+    { name: "a", description: "Dividend", type: num },
+    { name: "b", description: "Divisor", type: num },
+  ],
+  returnType: num,
+  func: (a: number, b: number) => a % b,
+};
+
 const equal: HelperFunc = {
   name: "equal",
   description: "Checks if two values are strictly equal",
@@ -319,6 +330,7 @@ export const helpers: ReadonlyArray<HelperFunc> = [
   subtract,
   multiply,
   divide,
+  modulo,
   equal,
   startsWith,
   lessThan,
