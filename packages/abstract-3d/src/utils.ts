@@ -37,7 +37,8 @@ const black = { r: 0, g: 0, b: 0 };
 
 export function rgbGrayScale(color: string): string {
   const parts = color.split("(")[1]?.slice(0, -1).split(",");
-  const c = Number(parts?.[0] ?? 416) * 0.3 + Number(parts?.[1] ?? 212) * 0.587 + Number(parts?.[2] ?? 1100) * 0.114;
+  // Whole numbers, as svg-to-pdfkit reads no fractions in rgb(), drawing a stroke of a color it can't read as none
+  const c = Math.round(Number(parts?.[0] ?? 416) * 0.3 + Number(parts?.[1] ?? 212) * 0.587 + Number(parts?.[2] ?? 1100) * 0.114);
   return `rgb(${c},${c},${c})`;
 }
 
