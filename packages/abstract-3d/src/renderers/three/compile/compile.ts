@@ -87,8 +87,8 @@ const slabRounding = 0.04;
 /** Straight segments per rounded corner */
 const cornerSteps = 6;
 
-/** Targets are the top-level groups, then the dimensions, then the relations */
-export function compileScene(scene: Scene, createGroupId?: (g: Group) => string): CompiledScene {
+/** Targets are the top-level groups, then the dimensions, then the relations; the dimensions' texts `dimensionTextHeight` high, else the scene's */
+export function compileScene(scene: Scene, createGroupId?: (g: Group) => string, dimensionTextHeight?: number): CompiledScene {
   const out: Output = { items: [], animations: [], outline: outlineWidth * sceneTextHeight(scene.groups) };
   const center = bounds3Center(scene.bounds);
   const matrix = new Matrix4().makeTranslation(-center.x, -center.y, -center.z);
@@ -109,16 +109,17 @@ export function compileScene(scene: Scene, createGroupId?: (g: Group) => string)
   ];
   const textHeight = sceneTextHeight(scene.groups);
   scene.groups.forEach((g, i) => addGroup(out, groupTextBackgrounds(g, textHeight), matrix, undefined, "group", i));
-  const placements = dimensionPlacements(dimensions, textHeight);
+  const dimensionHeight = dimensionTextHeight ?? textHeight;
+  const placements = dimensionPlacements(dimensions, dimensionHeight);
   dimensions.forEach((dimension, i) => {
-    const mesh = dimensionConvertToTypeMesh(dimension, scene.dimensions?.material, textHeight, placements[i]);
+    const mesh = dimensionConvertToTypeMesh(dimension, scene.dimensions?.material, dimensionHeight, placements[i]);
     const base = { style: "dimension", target: scene.groups.length + i, data: undefined, animation: undefined } as const;
     addMeshes(out, mesh.meshes, matrix.clone().multiply(transform(mesh.pos, mesh.rot)), base);
   });
   relations.forEach((relation, i) =>
     relation.groups?.forEach((g) => addGroup(out, g, matrix, undefined, "relation", scene.groups.length + dimensions.length + i))
   );
-  return { ...out, targets, matrix, roots: scene.groups.map((g) => matrix.clone().multiply(transform(g.pos, g.rot))), textHeight };
+  return { ...out, targets, matrix, roots: scene.groups.map((g) => matrix.clone().multiply(transform(g.pos, g.rot))), textHeight: dimensionHeight };
 }
 
 function addGroup(out: Output, g: Group, parent: Matrix4, parentAnimation: number | undefined, style: "group" | "relation", target: number): void {

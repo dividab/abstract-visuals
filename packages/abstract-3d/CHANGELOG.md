@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [5.9.0] - 2026-12-11
+
+- Added: the three.js viewer's option `dimensionFontSize`, the dimensions' text height in CSS pixels where the scene is fitted, e.g. the page's rem, for a scene of 3600 or larger, up to a step of 2^¼ larger, as `textHeightForSize` steps it with the scene's size. The scene is then fitted with its dimensions drawn at that height, so they stay inside the buffer zones, a little smaller where they take more room than its bounds leave. A new font size compiles, builds and fits the scene once
+- Added: `textHeightForSize` takes the base text height, 32 by default; `textHeightForScreen` gives the text height that's a font size on screen at a fit's world units per pixel; `dimensionsBounds` gives the bounds of dimensions as they're drawn at a text height
+- Added: `fitCamera`'s placement has `worldPerPixel`, the world units per CSS pixel at the scene's front, which the fit fills the usable area with
+
 ## [5.8.4] - 2026-12-09
 
 - Fixed: the step renderer exports an `AbstractImage` image's drawing, e.g. a symbol, as wires, one product of all its lines, polylines, polygons, rectangles and ellipses, placed as the dxf renderer places them. It left out every image, as STEP has no bitmaps, which only a `Url` image is

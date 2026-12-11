@@ -19,8 +19,8 @@ import {
   type WebGLRenderTarget,
 } from "three";
 import type { ViewportGizmo } from "three-viewport-gizmo";
-import type { Vec3, View } from "../../../abstract-3d.js";
-import { bounds3ToSize } from "../../../abstract-3d.js";
+import type { Bounds3, Scene, Vec3, View } from "../../../abstract-3d.js";
+import { bounds3Center, bounds3Merge, bounds3ToSize, dimensionsBounds, textHeightForScreen, vec3 } from "../../../abstract-3d.js";
 import type { StructureState } from "../appearance/appearance.js";
 import type { BuiltScene } from "../build/build.js";
 import {
@@ -123,6 +123,10 @@ export type Viewer<Content> = {
   readonly stats: { frames: number; frameMs: number; drawCalls: number; pickMs: number; paintMs: number };
   structure: StructureState;
   compiled?: CompiledScene;
+  /** The dimensions' text height the scene is compiled with, from its dimension layout */
+  dimensionTextHeight?: number;
+  /** The last dimension layout, solved for the scene and the fit's inputs in `key` */
+  dimensionLayout?: { readonly scene: Scene; readonly key: string; readonly layout: DimensionLayout | undefined };
   built?: BuiltScene;
   /** The previous build and ground shadow, out of the scene, disposed once the next frame has given their shader programs to the new ones */
   readonly retired: { built?: BuiltScene; shadow?: GroundShadow };
@@ -276,7 +280,8 @@ export function disposeViewer<Content>(v: Viewer<Content>): void {
 function apply<Content>(v: Viewer<Content>, changes: ReadonlySet<Change>): void {
   const { options } = v;
   if (changes.has("compile")) {
-    v.compiled = options.scene && compileScene(options.scene, options.createGroupId);
+    v.dimensionTextHeight = getDimensionLayout(v)?.textHeight;
+    v.compiled = options.scene && compileScene(options.scene, options.createGroupId, v.dimensionTextHeight);
     v.pointer.hovered = undefined;
     v.pointer.dropped = undefined;
   }
@@ -316,8 +321,9 @@ function apply<Content>(v: Viewer<Content>, changes: ReadonlySet<Change>): void 
   if (changes.has("controls")) {
     configureControls(v.controls, options.controls ?? {});
   }
-  // As the r3f renderer, the scene is fitted at first, and for a new camera or canvas aspect
-  if ((changes.has("build") && !v.fitted) || changes.has("camera")) {
+  // As the r3f renderer, the scene is fitted at first, and for a new camera or canvas aspect; and for a new dimension font size, which changes what's
+  // fitted
+  if ((changes.has("build") && !v.fitted) || changes.has("camera") || changes.has("fit")) {
     fitPose(v);
   }
   if (changes.has("gizmo") || changes.has("camera")) {
@@ -404,9 +410,11 @@ function renderFrame<Content>(v: Viewer<Content>, now: number): void {
   const interval = loop.last ? now - loop.last : 0;
   loop.frame = 0;
   loop.last = now;
+  // Cleared first, so what applying them adds, e.g. a fit's new dimension text height, is redone in the next frame
   if (v.pending.size > 0) {
-    apply(v, new Set(v.pending));
+    const changes = new Set(v.pending);
     v.pending.clear();
+    apply(v, changes);
   }
   const { built, camera, gizmo } = v;
   renderer.info.reset();
@@ -475,20 +483,82 @@ function onResize<Content>(v: Viewer<Content>, rect: DOMRectReadOnly): void {
 
 /** Fits the projection to the scene, and moves the camera to look from the view; as the r3f renderer, the target stays where it was panned to */
 function fitPose<Content>(v: Viewer<Content>): void {
-  const placement = fitScene(v);
+  const layout = getDimensionLayout(v);
+  const placement = fitScene(v, undefined, v.camera, layout);
   if (placement) {
     const { x, y, z } = placement.direction;
     setPose(v.controls, new Vector3(x, y, z).multiplyScalar(placement.distance), v.controls.orbit.target);
     v.fitted = true;
   }
+  // Compiled for another fit, e.g. before a new canvas aspect, the dimensions are compiled once more at this fit's text height
+  if (v.compiled && layout?.textHeight !== v.dimensionTextHeight) {
+    v.pending.add("compile").add("build");
+    invalidate(v);
+  }
 }
 
 function fitScene<Content>(
   v: Viewer<Content>,
-  view: View | Quaternion = getOrientation(v.options.view ?? "front", v.camera.up)
+  view: View | Quaternion = getOrientation(v.options.view ?? "front", v.camera.up),
+  camera: PerspectiveCamera | OrthographicCamera = v.camera,
+  layout: DimensionLayout | undefined = getDimensionLayout(v, view)
 ): Placement | undefined {
   const { scene, bufferZones = {}, fitPadding = 0 } = v.options;
-  return scene && fitCamera(v.camera, { view, size: bounds3ToSize(scene.bounds), canvas: v.size, bufferZones, fitPadding });
+  return scene && fitCamera(camera, { view, size: layout?.size ?? bounds3ToSize(scene.bounds), canvas: v.size, bufferZones, fitPadding });
+}
+
+/** With `dimensionFontSize`, the dimensions' text height and the size the scene is fitted at, which holds the dimensions drawn at it */
+type DimensionLayout = { readonly textHeight: number; readonly size: Vec3 };
+
+/** The scene's dimension layout for the fit's inputs now, solved once for them */
+function getDimensionLayout<Content>(
+  v: Viewer<Content>,
+  view: View | Quaternion = getOrientation(v.options.view ?? "front", v.camera.up)
+): DimensionLayout | undefined {
+  const { scene, dimensionFontSize, bufferZones = {}, fitPadding = 0, camera } = v.options;
+  if (!scene || !dimensionFontSize) {
+    return undefined;
+  }
+  const key = JSON.stringify([dimensionFontSize, v.size, bufferZones, fitPadding, camera, view]);
+  if (v.dimensionLayout?.scene !== scene || v.dimensionLayout.key !== key) {
+    const fit = (size: Vec3): Placement | undefined => fitCamera(createFitCamera(v), { view, size, canvas: v.size, bufferZones, fitPadding });
+    v.dimensionLayout = { scene, key, layout: solveDimensionLayout(scene, dimensionFontSize, fit) };
+  }
+  return v.dimensionLayout.layout;
+}
+
+/**
+ * The text height that's `fontSize` CSS pixels where the scene's bounds are fitted, and the size that holds the scene and its dimensions drawn at it.
+ * Fitting that size zooms out a little where the dimensions take more room than the bounds leave, so their text ends up a little smaller
+ */
+function solveDimensionLayout(scene: Scene, fontSize: number, fit: (size: Vec3) => Placement | undefined): DimensionLayout | undefined {
+  const sceneSize = bounds3ToSize(scene.bounds);
+  const placement = fit(sceneSize);
+  if (!placement) {
+    return undefined;
+  }
+  const textHeight = textHeightForScreen(sceneSize, fontSize, placement.worldPerPixel);
+  return { textHeight, size: getFitSize(scene.bounds, dimensionsBounds(scene.dimensions?.dimensions ?? [], textHeight)) };
+}
+
+/** The size of the box around the bounds' center that holds them and the dimensions, as the fit is centered on the scene's bounds */
+function getFitSize(bounds: Bounds3, dimensionBounds: Bounds3 | undefined): Vec3 {
+  if (!dimensionBounds) {
+    return bounds3ToSize(bounds);
+  }
+  const center = bounds3Center(bounds);
+  const { min, max } = bounds3Merge(bounds, dimensionBounds);
+  return vec3(
+    2 * Math.max(center.x - min.x, max.x - center.x),
+    2 * Math.max(center.y - min.y, max.y - center.y),
+    2 * Math.max(center.z - min.z, max.z - center.z)
+  );
+}
+
+/** A camera as the options set it, to fit the scene to without moving the viewer's, e.g. before the options' camera is applied */
+function createFitCamera<Content>(v: Viewer<Content>): PerspectiveCamera | OrthographicCamera {
+  const options = v.options.camera;
+  return options?.type === "Orthographic" ? new OrthographicCamera() : new PerspectiveCamera(options?.fov ?? 45);
 }
 
 /** A view, or for a rotation of the scene the camera's orientation that shows it so, upright as the controls keep it */

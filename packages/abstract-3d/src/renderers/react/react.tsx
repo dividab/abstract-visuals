@@ -27,7 +27,7 @@ export type ViewerProps = Omit<ViewerOptions<React.ReactNode>, "hoveredIds" | "o
 
 export function Viewer(props: ViewerProps): React.JSX.Element {
   const { scene, createGroupId, useAlphaTest, selectedIds, hoveredIdsExternal, onClickGroup, view, controls } = props;
-  const { lights, environmentIntensity, studio, groundShadow, shadows, quality, showDimensions, popovers, getTooltips } = props;
+  const { lights, environmentIntensity, studio, groundShadow, shadows, quality, showDimensions, dimensionFontSize, popovers, getTooltips } = props;
   const { onHoverGroup, onContextMenuGroup, onClickRelation, onHoverRelation, onPointerMissed, sceneFallback, className, style } = props;
   const { canDragGroup, onDragGroup, onDropGroup, onDropExternal } = props;
   // Equal by value, so inline objects don't refit the camera, recreate the gizmo or rebuild the scene
@@ -84,6 +84,7 @@ export function Viewer(props: ViewerProps): React.JSX.Element {
   useEffect(() => updateViewer(viewer.current!, { lights, environmentIntensity, studio }), [lights, environmentIntensity, studio]);
   useEffect(() => updateViewer(viewer.current!, { quality }), [quality]);
   useEffect(() => updateViewer(viewer.current!, { showDimensions }), [showDimensions]);
+  useEffect(() => updateViewer(viewer.current!, { dimensionFontSize }), [dimensionFontSize]);
   useEffect(() => updateViewer(viewer.current!, { groundShadow, shadows }), [groundShadow, shadows]);
   useEffect(
     () =>

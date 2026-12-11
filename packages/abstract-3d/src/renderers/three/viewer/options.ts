@@ -49,6 +49,13 @@ export type ViewerOptions<Content> = {
    */
   readonly visibleTypes?: ReadonlyArray<GroupType>;
   readonly showDimensions?: boolean;
+  /**
+   * The dimensions' text height in CSS pixels where the scene's bounds are fitted, e.g. the page's rem, for a scene of 3600 or larger, up to a step
+   * of 2^¼ larger, a smaller one's larger in proportion, as their text grows with the scene's size in steps; sized as each fit sees the scene, so
+   * zooming still scales it. The scene is then fitted with its dimensions drawn at that height, inside the buffer zones, a little smaller where they
+   * take more room than its bounds leave. Without it, the text height the other renderers draw them at, and the scene fitted by its bounds
+   */
+  readonly dimensionFontSize?: number;
   /** View, buffer zones and padding are read when the scene is fitted: first, and for a new camera or canvas aspect */
   readonly camera?: CameraOptions;
   /**
@@ -112,7 +119,19 @@ export type ViewerOptions<Content> = {
 };
 
 /** What an update has to redo, in the order it's redone */
-export type Change = "compile" | "build" | "shadow" | "camera" | "controls" | "gizmo" | "lights" | "quality" | "paint" | "dimensions" | "overlays";
+export type Change =
+  | "compile"
+  | "build"
+  | "shadow"
+  | "camera"
+  | "controls"
+  | "fit"
+  | "gizmo"
+  | "lights"
+  | "quality"
+  | "paint"
+  | "dimensions"
+  | "overlays";
 
 /** What passing each option redoes; callbacks and what's read later need nothing */
 export const effects: { readonly [K in keyof ViewerOptions<unknown>]-?: ReadonlyArray<Change> } = {
@@ -125,6 +144,7 @@ export const effects: { readonly [K in keyof ViewerOptions<unknown>]-?: Readonly
   selectedIds: ["paint"],
   hoveredIds: ["paint"],
   showDimensions: ["dimensions"],
+  dimensionFontSize: ["compile", "build", "fit"],
   camera: ["camera"],
   view: [],
   bufferZones: [],

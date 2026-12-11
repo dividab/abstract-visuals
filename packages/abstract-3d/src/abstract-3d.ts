@@ -894,11 +894,20 @@ const textHeightStep = 2 ** (1 / 4);
 
 /**
  * The text height for a scene whose objects take `size`, without its dimensions and texts: 32 up to the base size, else as many steps of 2^¼ above it
- * as the longest side needs, rounded up, so a text is never smaller on the drawing than 32 on the base size
+ * as the longest side needs, rounded up, so a text is never smaller on the drawing than 32 on the base size; or `base` instead of 32
  */
-export function textHeightForSize(size: Vec3): number {
+export function textHeightForSize(size: Vec3, base: number = textHeightBase): number {
   const steps = Math.ceil(Math.log(Math.max(size.x, size.y, size.z) / textHeightBaseSize) / Math.log(textHeightStep) - 1e-9);
-  return textHeightBase * textHeightStep ** Math.max(0, steps);
+  return base * textHeightStep ** Math.max(0, steps);
+}
+
+/**
+ * `textHeightForSize` with the base that's `fontSize` CSS pixels high on a scene of the base size drawn as large on screen as this one, which is
+ * drawn at `worldPerPixel`: a larger scene's text is the font size on screen, up to a step larger, a smaller one's larger in proportion
+ */
+export function textHeightForScreen(size: Vec3, fontSize: number, worldPerPixel: number): number {
+  const base = (fontSize * worldPerPixel * textHeightBaseSize) / Math.max(size.x, size.y, size.z);
+  return textHeightForSize(size, base);
 }
 
 /**
@@ -1669,6 +1678,16 @@ export function dimensionMeshifyAlignedDimension(
       vec3(0, 0, 1)
     )
   );
+}
+
+/** The bounds of the dimensions as they're drawn with texts `textHeight` high, placed together as `dimensionPlacements` places them */
+export function dimensionsBounds(dimensions: ReadonlyArray<Dimension>, textHeight: number): Bounds3 | undefined {
+  const placements = dimensionPlacements(dimensions, textHeight);
+  const bounds = dimensions.flatMap((d, i) => {
+    const { pos, rot, meshes } = dimensionConvertToTypeMesh(d, undefined, textHeight, placements[i]);
+    return boundsGroup({ pos, rot, meshes }, vec3Zero, vec3Zero, textHeight);
+  });
+  return bounds.length > 0 ? bounds3Merge(...bounds) : undefined;
 }
 
 export function dimensionConvertToTypeMesh(

@@ -30,8 +30,11 @@ export type FitInput = {
  */
 export type FitPadding = number | { readonly left?: number; readonly right?: number; readonly top?: number; readonly bottom?: number };
 
-/** Where to place the camera: its distance from the target, and the direction from the target to it */
-export type Placement = { readonly distance: number; readonly direction: Vec3 };
+/**
+ * Where to place the camera: its distance from the target, the direction from the target to it, and the world units per CSS pixel at the scene's
+ * front
+ */
+export type Placement = { readonly distance: number; readonly direction: Vec3; readonly worldPerPixel: number };
 
 /** Sets the camera's projection to fit the scene into the usable area of the canvas, and returns where to place it */
 export function fitCamera(
@@ -71,7 +74,7 @@ export function fitCamera(
     });
     camera.updateProjectionMatrix();
     const fovTan = Math.tan((45 * Math.PI) / 360);
-    return { distance: size.z * 0.5 + Math.max(size.x, size.y) * 2 * fovTan, direction };
+    return { distance: size.z * 0.5 + Math.max(size.x, size.y) * 2 * fovTan, direction, worldPerPixel: wpp };
   }
 
   // The field of view describes the usable area; the view offset extends the rendered frustum from it to the full canvas, and moves the padded
@@ -82,7 +85,8 @@ export function fitCamera(
   camera.aspect = usableAspect;
   camera.setViewOffset(usableW, usableH, -left + offsetX / wpp, -top - offsetY / wpp, canvas.width, canvas.height);
   camera.updateProjectionMatrix();
-  return { distance, direction };
+  // At the scene's front, which the fit fills the usable area with, nearer than the target
+  return { distance, direction, worldPerPixel: (2 * (distance - size.z * 0.5) * tan) / usableH };
 }
 
 /** The direction to look from, the scene's size as seen on screen and its aspect */
