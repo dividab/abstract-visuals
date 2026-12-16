@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [5.9.0] - 2026-12-16
+
+- Added: the svg renderer draws a rotation view, e.g. an isometric, with the dimensions whose view faces it, in their planes as the three.js viewer draws them, e.g. the front's, top's and left's from the top left; `dimensionFacesRotation` tells whether a dimension's view faces a rotation. It drew a rotation view without dimensions
+
 ## [5.8.6] - 2026-12-11
 
 - Fixed: the svg renderer's `gray_scale` grays a color to whole numbers, e.g. `rgb(50,50,50)` stays `rgb(50,50,50)`. It gave fractions, `rgb(50.05,50.05,50.05)`, which svg-to-pdfkit can't read, so in a PDF the lines, e.g. the dimensions', had no stroke and the fills were black

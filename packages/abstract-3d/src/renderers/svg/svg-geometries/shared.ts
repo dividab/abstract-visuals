@@ -52,8 +52,9 @@ export const black = "rgb(15, 15, 15)";
 export type ImageDataUri = `data:image/png;base64,${string}` | `data:image/jpeg;base64,${string}` | `data:image/svg+xml,${string}`;
 
 /**
- * A view, or the scene's rotation from the front as it's seen, without dimensions, e.g. `vec3(Math.atan(1 / Math.SQRT2), Math.PI / 4, 0)` isometric
- * from the top left, showing the front, the top and the left side foreshortened alike, or `-Math.PI / 4` from the top right
+ * A view, or the scene's rotation from the front as it's seen, drawn with the dimensions whose view faces it, e.g. `vec3(Math.atan(1 / Math.SQRT2),
+ * Math.PI / 4, 0)` isometric from the top left, showing the front, the top and the left side foreshortened alike, with the front's, top's and left's
+ * dimensions, or `-Math.PI / 4` from the top right
  */
 export type SvgView = View | Vec3;
 

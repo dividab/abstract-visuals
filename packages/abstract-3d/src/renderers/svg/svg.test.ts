@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Scene } from "../../abstract-3d.js";
 import {
+  alignedDimension,
   box,
   cylinder,
   group,
@@ -94,6 +95,26 @@ describe("render", () => {
   it("draws a view from a rotation of the scene, the top's as the top view", () => {
     const options = { only_stroke: true, stroke_thickness: 1 };
     expect(render(scene, { ...options, view: vec3(Math.PI / 2, 0, 0) }).image).toBe(render(scene, { ...options, view: "top" }).image);
+  });
+
+  it("draws the dimensions whose view faces the camera: its own view's, the front's, top's and left's in an isometric from the top left", () => {
+    const dimensioned: Scene = {
+      ...scene,
+      dimensions: {
+        dimensions: [
+          alignedDimension(vec3(-100, -50, 50), vec3(200, -50, 50), vec3(50, -80, 50), "101", ["front"]),
+          alignedDimension(vec3(-100, 50, -50), vec3(200, 50, -50), vec3(50, 50, -80), "102", ["top"]),
+          alignedDimension(vec3(-100, -50, -50), vec3(-100, -50, 50), vec3(-100, -80, 0), "103", ["left"]),
+          alignedDimension(vec3(200, -50, -50), vec3(-100, -50, -50), vec3(50, -80, -50), "104", ["back"]),
+        ],
+        material: teal,
+      },
+    };
+    const texts = (view: SvgView): ReadonlyArray<string> => render(dimensioned, { view }).image.match(/10\d(?=<)/g) ?? [];
+    expect(texts("front")).toEqual(["101"]);
+    expect(texts("back")).toEqual(["104"]);
+    expect(texts(vec3(Math.atan(1 / Math.SQRT2), Math.PI / 4, 0))).toEqual(["101", "102", "103"]);
+    expect(render(dimensioned, { view: vec3(Math.PI / 2, 0, 0) }).image).toBe(render(dimensioned, { view: "top" }).image);
   });
 
   it("leaves out what can't be seen: an image or an unstroked shape seen edge on, and an empty text", () => {

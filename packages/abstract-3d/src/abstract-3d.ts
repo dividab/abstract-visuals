@@ -1768,6 +1768,14 @@ const dimensionViewBasises: Record<View, DimensionViewBias> = {
   bottom: { right: vec3(1, 0, 0), up: vec3(0, 0, 1), normal: vec3(0, -1, 0) },
 };
 
+/**
+ * Whether the dimension's view faces the scene's rotation from the front as it's seen: its own view, or e.g. the front, top and left in an isometric
+ * from the top left
+ */
+export function dimensionFacesRotation(dimension: Dimension, rotation: Vec3): boolean {
+  return vec3Rot(dimensionViewBasises[dimension.views?.[0] ?? "front"].normal, vec3Zero, rotation).z > 1e-6;
+}
+
 // -- Camera
 
 /** The size and the bounds of `bounds` turned by `rotation` about its center */

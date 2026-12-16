@@ -16,6 +16,7 @@ import {
   vec2Zero,
   vec3Flip,
   dimensionConvertToTypeMesh,
+  dimensionFacesRotation,
   dimensionPlacements,
   groupTextBackgrounds,
   sceneTextHeight,
@@ -91,9 +92,7 @@ function renderInternal(
     className: options?.className ?? "",
   };
   // A rotation turns the front
-  const turned = typeof opts.view === "object";
-  const view = turned ? "front" : opts.view;
-  const cameraRot = turned ? opts.view : rotationForCameraPos(view);
+  const cameraRot = typeof opts.view === "object" ? opts.view : rotationForCameraPos(opts.view);
   const viewRot = opts.rotation ? vec3RotCombine(vec3(0, 0, (opts.rotation * Math.PI) / 180), cameraRot) : cameraRot;
 
   const unitCenter = vec3Rot(bounds3Center(scene.bounds), vec3Zero, cameraRot);
@@ -113,12 +112,12 @@ function renderInternal(
   const dimensionElements: Array<zOrderElement> = [];
   const dimOpts: SvgOptions = { ...opts, only_stroke: false };
 
-  // Dimensions are drawn for the flat views
-  const dimensions = turned ? [] : (scene.dimensions?.dimensions ?? []);
+  // The dimensions whose view faces the camera, as the three.js viewer culls them
+  const dimensions = scene.dimensions?.dimensions ?? [];
   const placements = dimensionPlacements(dimensions, textHeight);
   for (const [i, dim] of dimensions.entries()) {
-    const d = dimensionConvertToTypeMesh(dim, scene.dimensions?.material, textHeight, placements[i]);
-    if (d.views[0] === view) {
+    if (dimensionFacesRotation(dim, cameraRot)) {
+      const d = dimensionConvertToTypeMesh(dim, scene.dimensions?.material, textHeight, placements[i]);
       const pos = vec3TransRot(d.pos, unitCenterFlipped, viewRot);
       const rot = vec3RotCombine(viewRot, d.rot);
       for (const m of d.meshes) {
