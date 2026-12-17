@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file. The format is based on [Keep a Changelog](http://keepachangelog.com/) and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [Unreleased]
+
+- Added: the DXF renderer's layers take an `aciColor` and a `colorMode`, `"TrueColor"` by default, which writes both `color` and `aciColor`, or `"AciOnly"`, which writes only `aciColor`. Only writing ACI colors is useful for applications that has special logic based on the ACI index. For example AutoCAD treats ACI color 7 as adaptive, it changes based on background.
+
 ## [5.9.0] - 2026-12-16
 
 - Added: the svg renderer draws a rotation view, e.g. an isometric, with the dimensions whose view faces it, in their planes as the three.js viewer draws them, e.g. the front's, top's and left's from the top left; `dimensionFacesRotation` tells whether a dimension's view faces a rotation. It drew a rotation view without dimensions

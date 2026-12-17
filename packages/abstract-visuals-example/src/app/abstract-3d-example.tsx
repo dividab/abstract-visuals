@@ -170,6 +170,20 @@ export function Abstract3DExample(): React.ReactNode {
           DXF BYLAYER
         </button>
         <button
+          onClick={() => {
+            const dxf = Dxf.render(demoLayers as Scene, {
+              layers: {
+                type: "ByGroupLayer",
+                baseLayer: { color: white, aciColor: 7, colorMode: "AciOnly" },
+                layers: { symbols: { color: cyan, aciColor: 4, colorMode: "AciOnly" } },
+              },
+            });
+            FileSaver.saveAs(new Blob([dxf], { type: "text/plain" }), "dxf_bylayer_aci.dxf");
+          }}
+        >
+          DXF BYLAYER ACI
+        </button>
+        <button
           onClick={() =>
             FileSaver.saveAs(new Blob([Dxf.renderOld(systemair, { view: "back", origin: "Center" })], { type: "text/plain" }), `a3d.dxf`)
           }

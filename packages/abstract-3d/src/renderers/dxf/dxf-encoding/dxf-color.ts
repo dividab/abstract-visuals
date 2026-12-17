@@ -81,8 +81,8 @@ export function dxfEncLayerDefs(handleRef: Handle, options?: DxfLayerOptions): s
     table += "100\nAcDbLayerTableRecord\n";
     table += "2\n" + name + "\n";
     table += "70\n0\n";
-    table += "62\n7\n";
-    table += `420\n${dxfBitShiftColor(layer.color)}\n`;
+    table += `62\n${layer.aciColor ?? 7}\n`;
+    table += layer.colorMode === "AciOnly" ? "" : `420\n${dxfBitShiftColor(layer.color)}\n`;
     table += "6\nCONTINUOUS\n";
     table += "370\n-3\n";
     table += "390\nF\n";

@@ -248,6 +248,27 @@ describe("dxf geometries", () => {
     expect(colors).toEqual([0xf4f4ec, 0xf4f4ec]);
   });
 
+  it("writes a layer's color index, and its true color unless its color mode is AciOnly", () => {
+    const color = { a: 255, r: 0, g: 255, b: 255 };
+    const scene: Scene = { bounds: bounds3FromPosAndSize(vec3Zero, vec3(100, 100, 100)), groups: [] };
+    const layers = {
+      both: { color, aciColor: 4 },
+      explicit: { color, aciColor: 4, colorMode: "TrueColor" },
+      index: { color, aciColor: 4, colorMode: "AciOnly" },
+      indexDefault: { color, colorMode: "AciOnly" },
+    } as const;
+    const written = entities(render(scene, { layers: { type: "ByGroupLayer", baseLayer: { color }, layers } }))
+      .filter((e) => e.at(0)?.[1] === "LAYER")
+      .map((e) => [e.find(([c]) => c === "2")?.[1], e.filter(([c]) => c === "62" || c === "420").map(([c, v]) => `${c}=${v}`)]);
+    expect(Object.fromEntries(written)).toEqual({
+      "0": ["62=7", "420=65535"],
+      both: ["62=4", "420=65535"],
+      explicit: ["62=4", "420=65535"],
+      index: ["62=4"],
+      indexDefault: ["62=7"],
+    });
+  });
+
   it("closes spheres and tubes", () => {
     const bend = splineCurve(Array.from({ length: 7 }, (_, i) => vec3(85.8 * Math.cos((i * Math.PI) / 12), 85.8 * Math.sin((i * Math.PI) / 12), 0)));
     const s = splineCurve([vec3(0, 0, 0), vec3(50, 20, 0), vec3(100, 0, 30)]);

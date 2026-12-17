@@ -78,7 +78,20 @@ export type DxfLayerOptions = {
 };
 
 export type DxfLayer = {
+  /** The layer's true color, written unless `colorMode` is `AciOnly` */
   readonly color: Color;
+
+  /**
+   * The layer's AutoCAD Color Index, 1-255, which programs that don't read true colors draw it in. 7 by default, white on a dark background and black
+   * on a light one
+   */
+  readonly aciColor?: number;
+
+  /**
+   * `TrueColor`, the default, writes both `color` and `aciColor`, where programs that read true colors use `color`. `AciOnly` writes only `aciColor`,
+   * so every program uses it, e.g. for plot styles that go by color index
+   */
+  readonly colorMode?: "TrueColor" | "AciOnly";
 };
 
 export type DxfScenesOptionsBase = Omit<DxfOptions, "origin"> & { readonly origin: Exclude<DxfOrigin, "SameAsScene"> };
